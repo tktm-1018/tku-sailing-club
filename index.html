@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>東京経済大学 体育会ヨット部</title>
+  <meta name="description" content="東京経済大学 体育会ヨット部の公式サイト。初心者歓迎、大学からヨットを始めた部員がほとんど。体験乗船も随時受付中。">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700;900&family=Montserrat:wght@400;600;700;800;900&display=swap" rel="stylesheet">
@@ -1059,11 +1060,13 @@
 
     /* Rope knot section title decoration */
     .section-title::before {
-      content: '⚓';
+      content: '';
       display: block;
-      font-size: 0.8rem;
-      margin-bottom: 4px;
-      opacity: 0.4;
+      width: 18px;
+      height: 18px;
+      margin: 0 auto 6px;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230390d6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22V8'/%3E%3Cpath d='M5 12H2a10 10 0 0 0 20 0h-3'/%3E%3Ccircle cx='12' cy='5' r='3'/%3E%3C/svg%3E") center / contain no-repeat;
+      opacity: 0.5;
     }
 
     /* Compass rose decoration for CTA */
@@ -1086,13 +1089,15 @@
       z-index: 0;
     }
     .cta-section::after {
-      content: '🧭';
+      content: '';
       position: absolute;
       top: 50%;
       right: 5%;
       transform: translateY(-50%);
-      font-size: 8rem;
-      opacity: 0.06;
+      width: 160px;
+      height: 160px;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230390d6' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z'/%3E%3C/svg%3E") center / contain no-repeat;
+      opacity: 0.1;
       z-index: 0;
     }
 
@@ -1139,8 +1144,8 @@
       to { opacity: 1; transform: translateY(0); }
     }
     @keyframes bounce {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(10px); }
+      0%, 100% { transform: translateX(-50%) translateY(0); }
+      50% { transform: translateX(-50%) translateY(10px); }
     }
     .fade-in {
       opacity: 0;
@@ -1199,9 +1204,8 @@
         width: 100%;
       }
       .hero-wave-line { margin: 20px auto; }
-      .hero-scroll-hint { left: 50%; transform: translateX(-50%); }
       .hero-right { margin-bottom: 20px; }
-      .hero-scroll-hint { position: static; transform: none; margin-top: 16px; }
+      .hero-scroll-hint { position: static; transform: none; margin-top: 16px; animation: none; }
 
       .about-grid { grid-template-columns: 1fr; gap: 32px; }
       .yacht-features { grid-template-columns: 1fr; }
@@ -1244,6 +1248,349 @@
       }
       .gallery-prev { left: 8px; }
       .gallery-next { right: 8px; }
+    }
+
+    /* ===== Pop additions ===== */
+    .hero-slideshow {
+      border-radius: 46% 54% 42% 58% / 52% 40% 60% 48%;
+      box-shadow: 14px 14px 0 var(--primary-light);
+    }
+    .hero-slideshow::before { display: none; }
+    .hero-right { padding: 20px 28px 20px 0; justify-content: center; }
+    .hero-right .hero-slideshow { flex: none; aspect-ratio: 5 / 4; }
+    .hero-sticker {
+      position: absolute;
+      z-index: 4;
+      width: 118px;
+      height: 118px;
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-weight: 900;
+      line-height: 1.25;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+      animation: stickerFloat 4s ease-in-out infinite;
+    }
+    .hero-sticker small { font-size: 0.68rem; font-weight: 700; }
+    .hero-sticker strong { font-size: 1.35rem; }
+    .sticker-yellow { background: var(--accent); color: var(--text); top: 6%; left: -10px; transform: rotate(-10deg); }
+    .sticker-blue { background: var(--primary-dark); color: #fff; bottom: 8%; right: 6px; transform: rotate(8deg); animation-delay: 1.5s; }
+    @keyframes stickerFloat {
+      0%, 100% { translate: 0 0; }
+      50% { translate: 0 -8px; }
+    }
+
+    .marquee {
+      background: var(--primary-dark);
+      color: #fff;
+      overflow: hidden;
+      white-space: nowrap;
+      padding: 14px 0;
+      font-family: 'Montserrat', 'Noto Sans JP', sans-serif;
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: 0.08em;
+    }
+    .marquee-track { display: inline-flex; animation: marqueeMove 28s linear infinite; }
+    .marquee-track span { padding: 0 20px; }
+    .marquee-track .dot { color: var(--accent); padding: 0; }
+    @keyframes marqueeMove {
+      from { transform: translateX(0); }
+      to { transform: translateX(-50%); }
+    }
+
+    .section-header { position: relative; }
+    .section-header::before {
+      content: attr(data-en);
+      position: absolute;
+      top: -0.35em;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 900;
+      font-size: clamp(3.5rem, 11vw, 7.5rem);
+      line-height: 1;
+      color: var(--primary);
+      opacity: 0.1;
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .section-header > * { position: relative; z-index: 1; }
+
+
+    .feature-card, .schedule-card, .voice-card {
+      transition: transform 0.3s, box-shadow 0.3s;
+    }
+    .feature-card:hover, .voice-card:hover {
+      transform: translate(-4px, -4px);
+      box-shadow: 8px 8px 0 var(--accent);
+    }
+    .schedule-card:hover {
+      transform: translate(-3px, -3px);
+      box-shadow: 6px 6px 0 var(--primary-light);
+    }
+
+    .float-cta {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 900;
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-weight: 900;
+      font-size: 0.78rem;
+      line-height: 1.3;
+      box-shadow: 0 6px 20px rgba(255, 193, 7, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.6);
+      transition: opacity 0.3s, transform 0.3s;
+    }
+    .float-cta .fc-icon { font-size: 1.4rem; }
+    .float-cta.show { opacity: 1; pointer-events: auto; transform: scale(1); }
+    .float-cta.show:hover { transform: scale(1.08) rotate(-6deg); }
+
+    @media (max-width: 900px) {
+      .hero-right { display: flex; width: 100%; max-width: 480px; padding: 12px 12px 12px 0; margin: 8px auto 20px; }
+      .hero-right { padding: 14px 8px 0; }
+      .hero-right .hero-slideshow { border-radius: 28px; aspect-ratio: 4 / 3; box-shadow: 10px 10px 0 var(--primary-light); }
+      .slideshow-dots { position: static; transform: none; margin-top: 16px; }
+      .hero-sticker { width: 80px; height: 80px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12); }
+      .hero-sticker small { font-size: 0.6rem; }
+      .hero-sticker strong { font-size: 1rem; }
+      .sticker-yellow { top: -4px; left: -4px; }
+      .sticker-blue { bottom: 18px; right: -4px; }
+    }
+    @media (max-width: 600px) {
+      .marquee { font-size: 0.9rem; padding: 11px 0; }
+      .float-cta { width: 80px; height: 80px; font-size: 0.68rem; right: 14px; bottom: 14px; }
+      .float-cta .fc-icon { font-size: 1.15rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .marquee-track, .hero-sticker { animation: none; }
+    }
+
+    /* ===== Hero layering ===== */
+    .hero-left, .hero-right { position: relative; z-index: 1; }
+
+    /* ===== Icons (Lucide) ===== */
+    .lucide { flex-shrink: 0; }
+    .feature-icon { color: var(--primary-dark); }
+    .feature-icon svg { width: 34px; height: 34px; }
+    .schedule-card h4 { display: flex; align-items: center; gap: 8px; }
+    .schedule-card h4 svg { width: 18px; height: 18px; color: var(--primary-dark); }
+    .schedule-card.highlight h4 svg { color: var(--accent-dark); }
+    .voice-avatar { color: var(--primary-dark); }
+    .voice-avatar svg { width: 28px; height: 28px; }
+    .access-icon { color: var(--primary-dark); }
+    .access-icon svg { width: 20px; height: 20px; }
+    .marquee .dot { display: inline-flex; align-items: center; color: var(--accent); }
+    .marquee .dot svg { width: 20px; height: 20px; }
+    .float-cta .fc-icon { display: flex; margin-bottom: 2px; }
+    .float-cta .fc-icon svg { width: 24px; height: 24px; }
+    @media (max-width: 600px) {
+      .float-cta .fc-icon svg { width: 20px; height: 20px; }
+    }
+
+    /* ==============================================================
+       ===== Colorful pop (参考: NAVICUS / terasu / せんくら 等) =====
+       ============================================================== */
+    :root {
+      --bg-cream: #FFFCEF;
+      --bg-aqua: #E7F7FB;
+      --bg-peach: #FFF3EC;
+      --bg-mint: #EAFAF0;
+      --bg-lavender: #F3F0FD;
+      --bg-pink: #FDF0F6;
+      --c-coral: #FF9E80;
+      --c-mint: #57D9A3;
+      --c-lavender: #AB8FD8;
+      --c-pink: #F48FB1;
+      --c-teal: #38CDC4;
+    }
+
+    /* --- セクション背景 --- */
+    #about { background: var(--bg-cream); }
+    #yacht { background: var(--bg-aqua); }
+    #schedule { background: var(--bg-peach); }
+    #voices { background: var(--bg-mint); }
+    #faq { background: var(--bg-lavender); }
+    #gallery { background: var(--bg-pink); }
+    #access { background: #ffffff; }
+    .section { position: relative; overflow: hidden; }
+    .section > .container { position: relative; z-index: 1; }
+    .section-alt::before { display: none; }
+
+    /* --- 波の色（上＝手前の背景／path＝次の背景） --- */
+    .wave-divider svg { position: relative; z-index: 1; }
+    .wave1 { background: #ffffff; } .wave1 svg path { fill: var(--bg-cream); }
+    .wave2 { background: var(--bg-cream); } .wave2 svg path { fill: var(--bg-aqua); }
+    .wave3 { background: var(--bg-aqua); } .wave3 svg path { fill: var(--bg-peach); }
+    .wave4 { background: var(--bg-peach); } .wave4 svg path { fill: var(--bg-mint); }
+    .wave5 { background: var(--bg-mint); } .wave5 svg path { fill: var(--bg-lavender); }
+    .wave6 { background: var(--bg-lavender); } .wave6 svg path { fill: var(--bg-pink); }
+    .wave7 { background: var(--bg-pink); } .wave7 svg path { fill: #ffffff; }
+    .wave8 { background: #ffffff; } .wave8 svg path { fill: #f0f9ff; }
+    .wave9 { background: #f0f9ff; } .wave9 svg path { fill: #0d1f2d; }
+    #about {
+      background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Ccircle%20cx='12'%20cy='12'%20r='11'%20fill='%23FFD54F'%20fill-opacity='0.5'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Ccircle%20cx='12'%20cy='12'%20r='9'%20fill='none'%20stroke='%234FC3F7'%20stroke-opacity='0.55'%20stroke-width='3'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Cpath%20d='M2%2014%20Q7%205%2012%2014%20T22%2014'%20fill='none'%20stroke='%23FF9E80'%20stroke-opacity='0.55'%20stroke-width='3'%20stroke-linecap='round'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Cpath%20d='M12%202%2014.2%209.8%2022%2012%2014.2%2014.2%2012%2022%209.8%2014.2%202%2012%209.8%209.8Z'%20fill='%23FFD54F'%20fill-opacity='0.45'/%3E%3C/svg%3E");
+      background-size: 54px 54px, 64px 64px, 70px 70px, 46px 46px;
+      background-position: 4% 12%, 96% 20%, 8% 86%, 92% 88%;
+      background-repeat: no-repeat;
+    }
+    #yacht {
+      background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Cpath%20d='M12%203%2022%2021%202%2021Z'%20fill='%234FC3F7'%20fill-opacity='0.35'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Ccircle%20cx='12'%20cy='12'%20r='11'%20fill='%2338CDC4'%20fill-opacity='0.3'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Cpath%20d='M12%203v18M3%2012h18'%20stroke='%23FFD54F'%20stroke-opacity='0.5'%20stroke-width='3.4'%20stroke-linecap='round'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Ccircle%20cx='12'%20cy='12'%20r='9'%20fill='none'%20stroke='%23FF9E80'%20stroke-opacity='0.4'%20stroke-width='3'/%3E%3C/svg%3E");
+      background-size: 58px 58px, 44px 44px, 40px 40px, 60px 60px;
+      background-position: 5% 16%, 94% 12%, 90% 82%, 7% 84%;
+      background-repeat: no-repeat;
+    }
+    #schedule {
+      background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Ccircle%20cx='12'%20cy='12'%20r='11'%20fill='%23FF9E80'%20fill-opacity='0.4'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Cpath%20d='M2%2014%20Q7%205%2012%2014%20T22%2014'%20fill='none'%20stroke='%234FC3F7'%20stroke-opacity='0.5'%20stroke-width='3'%20stroke-linecap='round'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Cpath%20d='M12%202%2014.2%209.8%2022%2012%2014.2%2014.2%2012%2022%209.8%2014.2%202%2012%209.8%209.8Z'%20fill='%2357D9A3'%20fill-opacity='0.5'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Ccircle%20cx='12'%20cy='12'%20r='9'%20fill='none'%20stroke='%23FFD54F'%20stroke-opacity='0.6'%20stroke-width='3'/%3E%3C/svg%3E");
+      background-size: 50px 50px, 72px 72px, 44px 44px, 56px 56px;
+      background-position: 3% 14%, 95% 18%, 6% 88%, 93% 86%;
+      background-repeat: no-repeat;
+    }
+    #voices {
+      background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Ccircle%20cx='12'%20cy='12'%20r='9'%20fill='none'%20stroke='%2357D9A3'%20stroke-opacity='0.5'%20stroke-width='3'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Ccircle%20cx='12'%20cy='12'%20r='11'%20fill='%23FFD54F'%20fill-opacity='0.45'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Cpath%20d='M12%203%2022%2021%202%2021Z'%20fill='%23AB8FD8'%20fill-opacity='0.35'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Cpath%20d='M12%203v18M3%2012h18'%20stroke='%234FC3F7'%20stroke-opacity='0.45'%20stroke-width='3.4'%20stroke-linecap='round'/%3E%3C/svg%3E");
+      background-size: 62px 62px, 46px 46px, 52px 52px, 42px 42px;
+      background-position: 4% 14%, 95% 16%, 92% 84%, 7% 86%;
+      background-repeat: no-repeat;
+    }
+    #faq {
+      background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Ccircle%20cx='12'%20cy='12'%20r='11'%20fill='%23AB8FD8'%20fill-opacity='0.4'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Cpath%20d='M12%202%2014.2%209.8%2022%2012%2014.2%2014.2%2012%2022%209.8%2014.2%202%2012%209.8%209.8Z'%20fill='%234FC3F7'%20fill-opacity='0.4'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Cpath%20d='M2%2014%20Q7%205%2012%2014%20T22%2014'%20fill='none'%20stroke='%23F48FB1'%20stroke-opacity='0.5'%20stroke-width='3'%20stroke-linecap='round'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Ccircle%20cx='12'%20cy='12'%20r='9'%20fill='none'%20stroke='%23FFD54F'%20stroke-opacity='0.5'%20stroke-width='3'/%3E%3C/svg%3E");
+      background-size: 56px 56px, 48px 48px, 68px 68px, 50px 50px;
+      background-position: 5% 12%, 94% 18%, 8% 88%, 93% 85%;
+      background-repeat: no-repeat;
+    }
+    #gallery {
+      background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Ccircle%20cx='12'%20cy='12'%20r='11'%20fill='%23F48FB1'%20fill-opacity='0.4'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Ccircle%20cx='12'%20cy='12'%20r='9'%20fill='none'%20stroke='%234FC3F7'%20stroke-opacity='0.45'%20stroke-width='3'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Cpath%20d='M12%203v18M3%2012h18'%20stroke='%23FF9E80'%20stroke-opacity='0.45'%20stroke-width='3.4'%20stroke-linecap='round'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Cpath%20d='M12%202%2014.2%209.8%2022%2012%2014.2%2014.2%2012%2022%209.8%2014.2%202%2012%209.8%209.8Z'%20fill='%23FFD54F'%20fill-opacity='0.45'/%3E%3C/svg%3E");
+      background-size: 52px 52px, 58px 58px, 40px 40px, 46px 46px;
+      background-position: 4% 16%, 95% 14%, 91% 86%, 7% 87%;
+      background-repeat: no-repeat;
+    }
+    #access {
+      background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Cpath%20d='M2%2014%20Q7%205%2012%2014%20T22%2014'%20fill='none'%20stroke='%234FC3F7'%20stroke-opacity='0.45'%20stroke-width='3'%20stroke-linecap='round'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Ccircle%20cx='12'%20cy='12'%20r='11'%20fill='%2357D9A3'%20fill-opacity='0.35'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Cpath%20d='M12%203%2022%2021%202%2021Z'%20fill='%23FFD54F'%20fill-opacity='0.4'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Ccircle%20cx='12'%20cy='12'%20r='9'%20fill='none'%20stroke='%23FF9E80'%20stroke-opacity='0.4'%20stroke-width='3'/%3E%3C/svg%3E");
+      background-size: 70px 70px, 48px 48px, 50px 50px, 54px 54px;
+      background-position: 4% 12%, 96% 16%, 93% 86%, 6% 88%;
+      background-repeat: no-repeat;
+    }
+
+    /* --- 背景のドット（一部セクション） --- */
+    #yacht::after, #faq::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2040%2040'%3E%3Ccircle%20cx='8'%20cy='8'%20r='3'%20fill='%234FC3F7'%20fill-opacity='0.28'/%3E%3Ccircle%20cx='28'%20cy='28'%20r='3'%20fill='%234FC3F7'%20fill-opacity='0.28'/%3E%3C/svg%3E");
+      background-size: 42px 42px;
+      pointer-events: none;
+      z-index: 0;
+    }
+    #faq::after { background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2040%2040'%3E%3Ccircle%20cx='8'%20cy='8'%20r='3'%20fill='%23AB8FD8'%20fill-opacity='0.3'/%3E%3Ccircle%20cx='28'%20cy='28'%20r='3'%20fill='%23AB8FD8'%20fill-opacity='0.3'/%3E%3C/svg%3E"); }
+
+    /* --- ヒーローの泡をパステルに --- */
+    .bubble:nth-child(1) { background: rgba(79, 195, 247, 0.13); }
+    .bubble:nth-child(2) { background: rgba(255, 213, 79, 0.20); }
+    .bubble:nth-child(3) { background: rgba(255, 158, 128, 0.18); }
+    .bubble:nth-child(4) { background: rgba(87, 217, 163, 0.16); }
+    .bubble:nth-child(5) { background: rgba(171, 143, 216, 0.18); }
+    .bubble:nth-child(6) { background: rgba(244, 143, 177, 0.16); }
+
+    /* --- カードの差し色 --- */
+    .yacht-features .feature-card:nth-child(1)::before { background: var(--accent-dark); }
+    .yacht-features .feature-card:nth-child(2)::before { background: var(--c-teal); }
+    .yacht-features .feature-card:nth-child(3)::before { background: var(--c-coral); }
+    .yacht-features .feature-card:nth-child(1) .feature-icon { background: #FFF6DC; color: #C79100; }
+    .yacht-features .feature-card:nth-child(2) .feature-icon { background: #DEF7F5; color: #1E9C95; }
+    .yacht-features .feature-card:nth-child(3) .feature-icon { background: #FFEDE6; color: #E5683C; }
+    .yacht-features .feature-card:hover:nth-child(2) { box-shadow: 8px 8px 0 var(--c-teal); }
+    .yacht-features .feature-card:hover:nth-child(3) { box-shadow: 8px 8px 0 var(--c-coral); }
+
+    .voices-grid .voice-card:nth-child(1) .voice-avatar { background: #E3F8EE; color: #1F9D63; }
+    .voices-grid .voice-card:nth-child(2) .voice-avatar { background: #F1EBFC; color: #7A52B8; }
+    .voices-grid .voice-card:nth-child(3) .voice-avatar { background: #FFEDE6; color: #E5683C; }
+    .voices-grid .voice-card:nth-child(1) blockquote { border-left-color: var(--c-mint); }
+    .voices-grid .voice-card:nth-child(2) blockquote { border-left-color: var(--c-lavender); }
+    .voices-grid .voice-card:nth-child(3) blockquote { border-left-color: var(--c-coral); }
+    .voices-grid .voice-card:hover:nth-child(1) { box-shadow: 8px 8px 0 var(--c-mint); }
+    .voices-grid .voice-card:hover:nth-child(2) { box-shadow: 8px 8px 0 var(--c-lavender); }
+    .voices-grid .voice-card:hover:nth-child(3) { box-shadow: 8px 8px 0 var(--c-coral); }
+
+    .access-info .access-detail:nth-child(2) .access-icon { background: #E8F6FE; color: var(--primary-dark); }
+    .access-info .access-detail:nth-child(3) .access-icon { background: #E3F8EE; color: #1F9D63; }
+    .access-info .access-detail:nth-child(4) .access-icon { background: #FFF6DC; color: #C79100; }
+    .access-info .access-detail:nth-child(5) .access-icon { background: #FFEDE6; color: #E5683C; }
+
+    .faq-list .faq-item:nth-child(odd) .faq-q-label { color: var(--c-lavender); }
+    .faq-list .faq-item:nth-child(odd) .faq-toggle { color: var(--c-lavender); }
+
+    .schedule-grid .schedule-card:not(.highlight):nth-child(3n+1) h4 svg { color: var(--c-teal); }
+    .schedule-grid .schedule-card:not(.highlight):nth-child(3n+2) h4 svg { color: var(--c-coral); }
+    .schedule-grid .schedule-card:not(.highlight):nth-child(3n) h4 svg { color: var(--c-mint); }
+
+    /* 狭い画面では飾りを画面端に寄せ、文字に重ならないようにする */
+    @media (max-width: 700px) {
+      .section {
+        background-size: 40px 40px, 46px 46px, 52px 52px, 38px 38px;
+        background-position: -18px 1.5%, calc(100% + 20px) 8%, -22px 98%, calc(100% + 16px) 94%;
+      }
+    }
+
+
+    /* ==============================================================
+       ===== ブロックの影を「ずれた色の影」に統一 =====
+       ============================================================== */
+    .feature-card, .schedule-card, .voice-card, .faq-item,
+    .access-info, .access-map, .gallery-card, .hero-slideshow {
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+    .yacht-features .feature-card:nth-child(1) { box-shadow: 10px 10px 0 var(--accent); }
+    .yacht-features .feature-card:nth-child(2) { box-shadow: 10px 10px 0 var(--c-teal); }
+    .yacht-features .feature-card:nth-child(3) { box-shadow: 10px 10px 0 var(--c-coral); }
+    .yacht-features .feature-card:hover:nth-child(1) { transform: translate(-4px, -4px); box-shadow: 14px 14px 0 var(--accent); }
+    .yacht-features .feature-card:hover:nth-child(2) { transform: translate(-4px, -4px); box-shadow: 14px 14px 0 var(--c-teal); }
+    .yacht-features .feature-card:hover:nth-child(3) { transform: translate(-4px, -4px); box-shadow: 14px 14px 0 var(--c-coral); }
+
+    .schedule-grid .schedule-card { box-shadow: 8px 8px 0 #CFE9FB; }
+    .schedule-grid .schedule-card.highlight { box-shadow: 8px 8px 0 var(--accent); }
+    .schedule-grid .schedule-card:hover { transform: translate(-3px, -3px); box-shadow: 12px 12px 0 #CFE9FB; }
+    .schedule-grid .schedule-card.highlight:hover { transform: translate(-3px, -3px); box-shadow: 12px 12px 0 var(--accent); }
+
+    .voices-grid .voice-card:nth-child(1) { box-shadow: 10px 10px 0 var(--c-mint); }
+    .voices-grid .voice-card:nth-child(2) { box-shadow: 10px 10px 0 var(--c-lavender); }
+    .voices-grid .voice-card:nth-child(3) { box-shadow: 10px 10px 0 var(--c-coral); }
+    .voices-grid .voice-card:hover:nth-child(1) { transform: translate(-4px, -4px); box-shadow: 14px 14px 0 var(--c-mint); }
+    .voices-grid .voice-card:hover:nth-child(2) { transform: translate(-4px, -4px); box-shadow: 14px 14px 0 var(--c-lavender); }
+    .voices-grid .voice-card:hover:nth-child(3) { transform: translate(-4px, -4px); box-shadow: 14px 14px 0 var(--c-coral); }
+
+    .faq-list .faq-item { box-shadow: 8px 8px 0 #C9B9F0; }
+    .faq-list .faq-item:nth-child(even) { box-shadow: 8px 8px 0 #CFE9FB; }
+    .faq-list .faq-item:hover { box-shadow: 10px 10px 0 #C9B9F0; }
+    .faq-list .faq-item:nth-child(even):hover { box-shadow: 10px 10px 0 #CFE9FB; }
+
+    #gallery .gallery-card { box-shadow: 12px 12px 0 var(--c-pink); }
+    #access .access-info { box-shadow: 10px 10px 0 #9AD9F5; }
+    #access .access-map { box-shadow: 10px 10px 0 var(--accent); }
+
+    /* ==============================================================
+       ===== 背景の図形はスクロールしても動かない（境界の波は動く） =====
+       ============================================================== */
+    @media (min-width: 701px) {
+      #about, #yacht, #schedule, #voices, #faq, #gallery, #access {
+        background-attachment: fixed, fixed, fixed, fixed;
+      }
+      #yacht::after, #faq::after { background-attachment: fixed; }
     }
   </style>
 </head>
@@ -1298,6 +1645,8 @@
     <div class="hero-right">
       <div class="hero-slideshow" id="heroSlideshow"></div>
       <div class="slideshow-dots" id="slideshowDots"></div>
+      <div class="hero-sticker sticker-yellow"><small>体験乗船</small><strong>無料!</strong></div>
+      <div class="hero-sticker sticker-blue"><small>ほぼ全員が</small><strong>大学から</strong><small>スタート</small></div>
     </div>
     <div class="ocean-bubbles">
       <div class="bubble"></div>
@@ -1313,8 +1662,15 @@
     </div>
   </section>
 
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee-track">
+      <span>SAIL INTO THE FUTURE</span><span class="dot"><i data-lucide="sailboat"></i></span><span>初心者大歓迎</span><span class="dot"><i data-lucide="sailboat"></i></span><span>体験乗船 受付中</span><span class="dot"><i data-lucide="sailboat"></i></span><span>江ノ島で活動中</span><span class="dot"><i data-lucide="sailboat"></i></span>
+      <span>SAIL INTO THE FUTURE</span><span class="dot"><i data-lucide="sailboat"></i></span><span>初心者大歓迎</span><span class="dot"><i data-lucide="sailboat"></i></span><span>体験乗船 受付中</span><span class="dot"><i data-lucide="sailboat"></i></span><span>江ノ島で活動中</span><span class="dot"><i data-lucide="sailboat"></i></span>
+    </div>
+  </div>
+
   <!-- Wave: Hero → About -->
-  <div class="wave-divider">
+  <div class="wave-divider wave1">
     <svg viewBox="0 0 1440 60" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M0,20 C360,60 720,0 1080,40 C1260,55 1380,20 1440,30 L1440,60 L0,60 Z" fill="#ffffff"/>
     </svg>
@@ -1323,7 +1679,7 @@
   <!-- ===== About ===== -->
   <section class="section" id="about">
     <div class="container fade-in">
-      <div class="section-header">
+      <div class="section-header" data-en="ABOUT">
         <p class="section-label">About Us</p>
         <h2 class="section-title">東京経済大学ヨット部とは</h2>
         <div class="yellow-line"></div>
@@ -1335,14 +1691,13 @@
         <div class="about-text">
           <h3>大学から始める<br><span>新しい挑戦</span>のカタチ</h3>
           <p>東京経済大学ヨット部は、「全員が大学からのスタート」を強みに活動している体育会クラブです。経験ゼロからでも、4年間で全国大会を目指せる環境を整えています。</p>
-          <p>海の上で風を読み、仲間と協力しながら艇を操る。ヨットを通じて得られる経験は、就職活動や社会に出てからも大きな財産になります。</p>
-        </div>
+          <p>海の上で風を読み、仲間と協力しながら艇を操る。ヨットを通じて得られる経験は、就職活動や社会に出てからも大きな財産になります。</p>        </div>
       </div>
     </div>
   </section>
 
   <!-- Wave: About → Yacht -->
-  <div class="wave-divider" style="background: #ffffff;">
+  <div class="wave-divider wave2">
     <svg viewBox="0 0 1440 60" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M0,30 C240,5 480,50 720,25 C960,0 1200,45 1440,20 L1440,60 L0,60 Z" fill="var(--gray-bg)"/>
     </svg>
@@ -1351,24 +1706,24 @@
   <!-- ===== What's Yacht ===== -->
   <section class="section section-alt" id="yacht">
     <div class="container fade-in">
-      <div class="section-header">
+      <div class="section-header" data-en="YACHT">
         <p class="section-label">What's Yacht</p>
         <h2 class="section-title">ヨットの魅力</h2>
         <div class="yellow-line"></div>
       </div>
       <div class="yacht-features">
         <div class="feature-card">
-          <div class="feature-icon">🏄</div>
+          <div class="feature-icon"><i data-lucide="sprout"></i></div>
           <h4>大学から始める人が<br>ほとんど！</h4>
           <p>ヨット部に入る学生の大半が未経験者。高校までの経歴は関係ありません。スタートラインはみんな同じだから、努力次第で誰でも活躍できます。</p>
         </div>
         <div class="feature-card">
-          <div class="feature-icon">🌊</div>
+          <div class="feature-icon"><i data-lucide="waves"></i></div>
           <h4>自然の中で<br>心もリフレッシュ</h4>
           <p>海の上で風を感じ、波を読む。普段の大学生活では味わえない非日常の体験が待っています。最高のストレス解消にもなります。</p>
         </div>
         <div class="feature-card">
-          <div class="feature-icon">🤝</div>
+          <div class="feature-icon"><i data-lucide="handshake"></i></div>
           <h4>一生モノの<br>仲間ができる</h4>
           <p>2人1組でレースに挑むヨット競技は、信頼関係が不可欠。苦楽を共にした仲間との絆は、卒業後もずっと続く宝物です。</p>
         </div>
@@ -1377,7 +1732,7 @@
   </section>
 
   <!-- Wave: Yacht → Schedule -->
-  <div class="wave-divider" style="background: var(--gray-bg);">
+  <div class="wave-divider wave3">
     <svg viewBox="0 0 1440 60" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M0,40 C360,10 720,50 1080,20 C1260,5 1380,35 1440,25 L1440,60 L0,60 Z" fill="#ffffff"/>
     </svg>
@@ -1386,7 +1741,7 @@
   <!-- ===== Schedule ===== -->
   <section class="section" id="schedule">
     <div class="container fade-in">
-      <div class="section-header">
+      <div class="section-header" data-en="SCHEDULE">
         <p class="section-label">Annual Schedule</p>
         <h2 class="section-title">年間スケジュール</h2>
         <div class="yellow-line"></div>
@@ -1394,42 +1749,42 @@
       <div class="schedule-grid">
         <div class="schedule-card highlight">
           <div class="schedule-month">Apr</div>
-          <h4>🌸 新歓</h4>
+          <h4><i data-lucide="flower-2"></i>新歓</h4>
           <p>体験乗船会・新入生歓迎イベント</p>
         </div>
         <div class="schedule-card highlight">
           <div class="schedule-month">May (GW)</div>
-          <h4>🏆 春インカレ</h4>
+          <h4><i data-lucide="trophy"></i>春インカレ</h4>
           <p>春季ヨット選手権</p>
         </div>
         <div class="schedule-card">
           <div class="schedule-month">Jul 下旬 〜 Sep 初旬</div>
-          <h4>☀️ 夏合宿</h4>
+          <h4><i data-lucide="sun"></i>夏合宿</h4>
           <p>3〜4日サイクルの集中練習</p>
         </div>
         <div class="schedule-card">
           <div class="schedule-month">Aug</div>
-          <h4>🤝 OB総会</h4>
+          <h4><i data-lucide="users"></i>OB総会</h4>
           <p>OB・OGとの交流</p>
         </div>
         <div class="schedule-card highlight">
           <div class="schedule-month">Sep 下旬 〜 Oct 初旬</div>
-          <h4>🎌 秋インカレ</h4>
+          <h4><i data-lucide="flag"></i>秋インカレ</h4>
           <p>秋季ヨット選手権</p>
         </div>
         <div class="schedule-card">
           <div class="schedule-month">Dec</div>
-          <h4>🎄 納会</h4>
+          <h4><i data-lucide="sparkles"></i>納会</h4>
           <p>1年の振り返り</p>
         </div>
         <div class="schedule-card">
           <div class="schedule-month">Feb 中旬 〜 Mar</div>
-          <h4>🌊 春合宿</h4>
+          <h4><i data-lucide="waves"></i>春合宿</h4>
           <p>3〜4日サイクルの集中練習</p>
         </div>
         <div class="schedule-card">
           <div class="schedule-month">Mar</div>
-          <h4>🌸 追い出しコンパ</h4>
+          <h4><i data-lucide="graduation-cap"></i>追い出しコンパ</h4>
           <p>4年生の卒業を祝う</p>
         </div>
       </div>
@@ -1437,7 +1792,7 @@
   </section>
 
   <!-- Wave: Schedule → Voices -->
-  <div class="wave-divider" style="background: #ffffff;">
+  <div class="wave-divider wave4">
     <svg viewBox="0 0 1440 60" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M0,20 C240,50 480,10 720,35 C960,55 1200,15 1440,40 L1440,60 L0,60 Z" fill="var(--gray-bg)"/>
     </svg>
@@ -1446,7 +1801,7 @@
   <!-- ===== Member Voices ===== -->
   <section class="section section-alt" id="voices">
     <div class="container fade-in">
-      <div class="section-header">
+      <div class="section-header" data-en="VOICES">
         <p class="section-label">Member Voices</p>
         <h2 class="section-title">部員の声</h2>
         <div class="yellow-line"></div>
@@ -1454,7 +1809,7 @@
       <div class="voices-grid">
         <div class="voice-card">
           <div class="voice-header">
-            <div class="voice-avatar">👨‍🎓</div>
+            <div class="voice-avatar"><i data-lucide="user-round"></i></div>
             <div>
               <p class="voice-name">A.T さん</p>
               <p class="voice-info">経済学部 3年 / スキッパー</p>
@@ -1464,7 +1819,7 @@
         </div>
         <div class="voice-card">
           <div class="voice-header">
-            <div class="voice-avatar">👩‍🎓</div>
+            <div class="voice-avatar"><i data-lucide="user-round"></i></div>
             <div>
               <p class="voice-name">M.S さん</p>
               <p class="voice-info">経営学部 2年 / クルー</p>
@@ -1474,7 +1829,7 @@
         </div>
         <div class="voice-card">
           <div class="voice-header">
-            <div class="voice-avatar">👨‍🎓</div>
+            <div class="voice-avatar"><i data-lucide="user-round"></i></div>
             <div>
               <p class="voice-name">K.Y さん</p>
               <p class="voice-info">コミュニケーション学部 4年 / 主将</p>
@@ -1487,7 +1842,7 @@
   </section>
 
   <!-- Wave: Voices → FAQ -->
-  <div class="wave-divider" style="background: var(--gray-bg);">
+  <div class="wave-divider wave5">
     <svg viewBox="0 0 1440 60" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M0,35 C360,5 720,55 1080,15 C1260,30 1380,10 1440,25 L1440,60 L0,60 Z" fill="#ffffff"/>
     </svg>
@@ -1496,7 +1851,7 @@
   <!-- ===== FAQ ===== -->
   <section class="section" id="faq">
     <div class="container fade-in">
-      <div class="section-header">
+      <div class="section-header" data-en="FAQ">
         <p class="section-label">FAQ</p>
         <h2 class="section-title">よくある質問</h2>
         <div class="yellow-line"></div>
@@ -1561,7 +1916,7 @@
   </section>
 
   <!-- Wave: FAQ → Gallery -->
-  <div class="wave-divider wave-gallery" style="background: #ffffff;">
+  <div class="wave-divider wave6">
     <svg viewBox="0 0 1440 60" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M0,25 C240,55 480,5 720,40 C960,15 1200,50 1440,20 L1440,60 L0,60 Z" fill="var(--gray-bg)"/>
     </svg>
@@ -1570,7 +1925,7 @@
   <!-- ===== Gallery ===== -->
   <section class="section section-alt" id="gallery">
     <div class="container fade-in">
-      <div class="section-header">
+      <div class="section-header" data-en="GALLERY">
         <p class="section-label">Gallery</p>
         <h2 class="section-title">ギャラリー</h2>
         <div class="yellow-line"></div>
@@ -1585,7 +1940,7 @@
   </section>
 
   <!-- Wave: Gallery → Access -->
-  <div class="wave-divider wave-gallery" style="background: var(--gray-bg);">
+  <div class="wave-divider wave7">
     <svg viewBox="0 0 1440 60" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M0,15 C360,50 720,10 1080,45 C1260,30 1380,50 1440,35 L1440,60 L0,60 Z" fill="#ffffff"/>
     </svg>
@@ -1594,7 +1949,7 @@
   <!-- ===== Access ===== -->
   <section class="section" id="access">
     <div class="container fade-in">
-      <div class="section-header">
+      <div class="section-header" data-en="ACCESS">
         <p class="section-label">Access</p>
         <h2 class="section-title">アクセス</h2>
         <div class="yellow-line"></div>
@@ -1603,28 +1958,28 @@
         <div class="access-info">
           <h3>活動拠点情報</h3>
           <div class="access-detail">
-            <div class="access-icon">🏫</div>
+            <div class="access-icon"><i data-lucide="school"></i></div>
             <div class="access-detail-text">
               <h4>大学</h4>
               <p>東京経済大学<br>〒185-8502 東京都国分寺市南町1-7-34</p>
             </div>
           </div>
           <div class="access-detail">
-            <div class="access-icon">⛵</div>
+            <div class="access-icon"><i data-lucide="sailboat"></i></div>
             <div class="access-detail-text">
               <h4>練習場所</h4>
               <p>江ノ島ヨットハーバー<br>神奈川県藤沢市江の島</p>
             </div>
           </div>
           <div class="access-detail">
-            <div class="access-icon">🕐</div>
+            <div class="access-icon"><i data-lucide="clock"></i></div>
             <div class="access-detail-text">
               <h4>活動日</h4>
               <p>主に土曜・日曜<br>（平日は大学でミーティング等）</p>
             </div>
           </div>
           <div class="access-detail">
-            <div class="access-icon">📧</div>
+            <div class="access-icon"><i data-lucide="mail"></i></div>
             <div class="access-detail-text">
               <h4>お問い合わせ</h4>
               <p>SNSのDMまたはメールにて<br>お気軽にご連絡ください</p>
@@ -1644,7 +1999,7 @@
   </section>
 
   <!-- Wave: Access → CTA -->
-  <div class="wave-divider" style="background: #ffffff;">
+  <div class="wave-divider wave8">
     <svg viewBox="0 0 1440 60" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M0,30 C360,55 720,5 1080,35 C1260,50 1380,20 1440,40 L1440,60 L0,60 Z" fill="#f0f9ff"/>
     </svg>
@@ -1656,14 +2011,14 @@
       <h2>まずは体験してみませんか？</h2>
       <p>体験乗船は無料！手ぶらで参加OK。<br>ヨットに少しでも興味があれば、ぜひ一度海に出てみてください。</p>
       <div class="hero-buttons">
-        <a href="https://www.instagram.com/tku_yacht470?igsh=aGx3c2RpZjllcHpt" target="_blank" rel="noopener" class="btn btn-accent">Instagramで連絡する</a>
+        <a href="https://www.instagram.com/tku_yacht470?igsh=aGx3c2RpZjllcHpt" target="_blank" rel="noopener" class="btn btn-accent">Instagramを確認する</a>
         <a href="https://x.com/Sailing_Toukei?s=20" target="_blank" rel="noopener" class="btn btn-secondary">X (Twitter) を見る</a>
       </div>
     </div>
   </section>
 
   <!-- Wave: CTA → Footer (〜〜 shape) -->
-  <div class="wave-divider wave-footer" style="background: #f0f9ff;">
+  <div class="wave-divider wave9 wave-footer">
     <svg viewBox="0 0 1440 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M0,60 C180,10 360,100 540,50 C720,0 900,90 1080,40 C1260,0 1380,70 1440,50 L1440,120 L0,120 Z" fill="#0d1f2d"/>
     </svg>
@@ -1701,13 +2056,20 @@
         <a href="https://www.zennihon201809.com/" target="_blank" rel="noopener">全日本学生ヨット連盟</a>
       </div>
     </div>
+    <p class="footer-bottom">&copy; 2025 東京経済大学 体育会ヨット部</p>
   </footer>
+
+  <a href="#contact" class="float-cta" id="floatCta"><span class="fc-icon"><i data-lucide="sailboat"></i></span>体験乗船<br>無料!</a>
 
   <!-- ===== Scripts ===== -->
   <script>
     // Scroll Header Effect
+    const floatCta = document.getElementById('floatCta');
+    const contactSection = document.getElementById('contact');
     window.addEventListener('scroll', () => {
       document.getElementById('header').classList.toggle('scrolled', window.scrollY > 50);
+      const nearContact = contactSection.getBoundingClientRect().top < window.innerHeight;
+      floatCta.classList.toggle('show', window.scrollY > 600 && !nearContact);
     });
 
     // Mobile Menu
@@ -1846,5 +2208,7 @@
     }, { threshold: 0.1 });
     document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
   </script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>if (window.lucide) lucide.createIcons();</script>
 </body>
 </html>

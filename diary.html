@@ -25,6 +25,9 @@
       color: var(--text);
       line-height: 1.7;
       background: #ffffff;
+      word-break: auto-phrase;
+      overflow-wrap: break-word;
+      line-break: strict;
     }
     a { color: inherit; text-decoration: none; }
 
@@ -422,7 +425,8 @@
       padding: 80px 20px;
       color: var(--text-light);
     }
-    .empty-state-icon { font-size: 3rem; margin-bottom: 16px; opacity: 0.4; }
+    .empty-state-icon { margin-bottom: 16px; opacity: 0.45; color: var(--primary-dark); display: flex; justify-content: center; }
+    .empty-state-icon svg { width: 48px; height: 48px; }
 
     /* Table of Contents */
     .diary-toc {
@@ -448,8 +452,10 @@
       gap: 10px;
     }
     .diary-toc-title::before {
-      content: '📑';
-      font-size: 1.1rem;
+      content: '';
+      width: 20px;
+      height: 20px;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230390d6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 7v14'/%3E%3Cpath d='M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z'/%3E%3C/svg%3E") center / contain no-repeat;
     }
     .diary-toc-count {
       font-size: 0.8rem;
@@ -527,34 +533,101 @@
       scroll-margin-top: 90px;
     }
 
-    /* Footer */
+    /* Wave divider before footer */
+    .wave-divider {
+      position: relative;
+      width: 100%;
+      overflow: hidden;
+      line-height: 0;
+      margin-top: -1px;
+    }
+    .wave-divider svg {
+      display: block;
+      width: 100%;
+      height: 80px;
+    }
+    .wave-footer svg { height: 120px; }
+
+    /* Footer (same as index.html) */
     .footer {
       background: #0d1f2d;
-      color: #ffffff;
-      padding: 60px 48px 32px;
-      margin-top: 60px;
+      color: rgba(255, 255, 255, 0.7);
+      padding: 60px 24px 32px;
+      position: relative;
+      overflow: hidden;
     }
-    .footer-inner {
+    .footer::before {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 100%;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='30' viewBox='0 0 200 30'%3E%3Cpath d='M0 15 Q50 5 100 15 Q150 25 200 15' fill='none' stroke='%234FC3F7' stroke-width='0.5' opacity='0.1'/%3E%3C/svg%3E");
+      background-size: 200px 30px;
+      background-position: bottom;
+      pointer-events: none;
+    }
+    .footer-grid {
       max-width: 1100px;
       margin: 0 auto;
-      text-align: center;
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr;
+      gap: 40px;
+      padding-bottom: 40px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      position: relative;
     }
-    .footer h3 {
+    .footer-brand h3 {
+      color: white;
       font-size: 1.2rem;
-      letter-spacing: 0.05em;
       margin-bottom: 12px;
     }
-    .footer p {
-      color: rgba(255, 255, 255, 0.7);
-      font-size: 0.9rem;
-      margin-bottom: 24px;
+    .footer-brand p {
+      font-size: 0.85rem;
+      line-height: 1.7;
     }
-    .footer a.back-link {
-      color: var(--accent);
-      font-weight: 700;
+    .footer-links h4 {
+      color: white;
       font-size: 0.9rem;
+      margin-bottom: 16px;
     }
-    .footer a.back-link:hover { text-decoration: underline; }
+    .footer-links a {
+      display: block;
+      font-size: 0.85rem;
+      padding: 4px 0;
+      transition: color 0.3s;
+    }
+    .footer-links a:hover { color: var(--primary); }
+    .footer-sns {
+      display: flex;
+      gap: 12px;
+      margin-top: 20px;
+    }
+    .footer-sns a {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      transition: background 0.3s, transform 0.2s;
+    }
+    .footer-sns a:hover { background: var(--primary); transform: translateY(-2px); }
+    .footer-sns a svg { width: 22px; height: 22px; fill: currentColor; }
+    .footer-sns a.instagram:hover {
+      background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
+    }
+    .footer-sns a.x-twitter:hover { background: #000000; }
+    .footer-bottom {
+      max-width: 1100px;
+      margin: 24px auto 0;
+      text-align: center;
+      font-size: 0.75rem;
+      position: relative;
+    }
 
     /* Responsive */
     @media (max-width: 900px) {
@@ -576,13 +649,18 @@
       .nav-links.open a { font-size: 1.2rem; }
       .hamburger { display: flex; }
     }
+    @media (max-width: 900px) {
+      .footer-grid { grid-template-columns: 1fr; }
+    }
     @media (max-width: 600px) {
       .header-inner { padding: 0 16px; }
       .page-hero { padding: 120px 24px 50px; }
       .container { padding: 40px 20px; }
       .diary-entry { padding: 22px; }
       .diary-title { font-size: 1.2rem; }
-      .footer { padding: 50px 24px 28px; }
+      .footer { padding: 60px 40px 32px; text-align: center; }
+      .footer-brand, .footer-links { text-align: center; }
+      .footer-sns { justify-content: center; }
       .bubble:nth-child(3),
       .bubble:nth-child(5),
       .bubble:nth-child(6) { display: none; }
@@ -598,7 +676,7 @@
     <div class="header-inner">
       <a href="index.html" class="logo">
         <div class="logo-text">
-          TKU SAILING CLUB
+          TKU YACHT CLUB
           <span>東京経済大学 体育会ヨット部</span>
         </div>
       </a>
@@ -656,16 +734,54 @@
     <img id="photoModalImg" src="" alt="">
   </div>
 
+  <!-- Wave: Content → Footer (〜〜 shape) -->
+  <div class="wave-divider wave-footer" style="background: #ffffff;">
+    <svg viewBox="0 0 1440 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M0,60 C180,10 360,100 540,50 C720,0 900,90 1080,40 C1260,0 1380,70 1440,50 L1440,120 L0,120 Z" fill="#0d1f2d"/>
+    </svg>
+  </div>
+
   <!-- ===== Footer ===== -->
   <footer class="footer">
-    <div class="footer-inner">
-      <h3>TKU SAILING CLUB</h3>
-      <p>東京経済大学 体育会ヨット部<br>Tokyo Keizai University Sailing Team</p>
-      <a href="index.html" class="back-link">← トップページへ戻る</a>
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <h3>TKU YACHT CLUB</h3>
+        <p>東京経済大学 体育会ヨット部<br>Tokyo Keizai University Sailing Team</p>
+        <div class="footer-sns">
+          <a href="https://www.instagram.com/tku_yacht470?igsh=aGx3c2RpZjllcHpt" target="_blank" rel="noopener" class="instagram" title="Instagram" aria-label="Instagram">
+            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
+          </a>
+          <a href="https://x.com/Sailing_Toukei?s=20" target="_blank" rel="noopener" class="x-twitter" title="X (Twitter)" aria-label="X (Twitter)">
+            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+          </a>
+        </div>
+      </div>
+      <div class="footer-links">
+        <h4>メニュー</h4>
+        <a href="index.html#about">部の紹介</a>
+        <a href="index.html#yacht">ヨットとは</a>
+        <a href="index.html#schedule">年間予定</a>
+        <a href="index.html#voices">部員の声</a>
+        <a href="diary.html">部員日記</a>
+        <a href="index.html#faq">Q&A</a>
+        <a href="index.html#access">アクセス</a>
+      </div>
+      <div class="footer-links">
+        <h4>関連リンク</h4>
+        <a href="https://www.tku.ac.jp/" target="_blank" rel="noopener">東京経済大学 公式サイト</a>
+        <a href="https://kantogakuren.org/" target="_blank" rel="noopener">関東学生ヨット連盟</a>
+        <a href="https://www.zennihon201809.com/" target="_blank" rel="noopener">全日本学生ヨット連盟</a>
+      </div>
     </div>
+    <p class="footer-bottom">&copy; 2025 東京経済大学 体育会ヨット部</p>
   </footer>
 
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script>
+    // Scroll Header Effect
+    window.addEventListener('scroll', () => {
+      document.getElementById('header').classList.toggle('scrolled', window.scrollY > 50);
+    });
     // Google Sheets CSV endpoint (sheet must be shared as "anyone with link can view")
     const SHEET_ID = '1umjJRX_QhRxvbCQWSArZpS1KvB5E8g8VO8MS6y7EKgg';
     const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:csv&gid=0&_=' + Date.now();
@@ -724,7 +840,9 @@
       let m = url.match(/[?&]id=([\w-]+)/);
       if (!m) m = url.match(/\/file\/d\/([\w-]+)/);
       if (!m) m = url.match(/\/d\/([\w-]+)/);
-      if (m) return 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w1200';
+      // Use lh3.googleusercontent.com format which serves images directly
+      // (Drive thumbnail URL redirects here but sometimes blocks; direct URL is more reliable)
+      if (m) return 'https://lh3.googleusercontent.com/d/' + m[1] + '=w1200';
       return url;
     }
 
@@ -772,7 +890,8 @@
       const list = document.getElementById('diaryList');
       const toc = document.getElementById('diaryToc');
       if (!entries || entries.length === 0) {
-        list.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📝</div><p>まだ日記がありません。最初の投稿をしてみよう！</p></div>';
+        list.innerHTML = '<div class="empty-state"><div class="empty-state-icon"><i data-lucide="pencil-line"></i></div><p>まだ日記がありません。最初の投稿をしてみよう！</p></div>';
+        refreshIcons();
         toc.style.display = 'none';
         return;
       }
@@ -868,13 +987,19 @@
 
     function renderError() {
       document.getElementById('diaryList').innerHTML =
-        '<div class="empty-state"><div class="empty-state-icon">⚠️</div>' +
+        '<div class="empty-state"><div class="empty-state-icon"><i data-lucide="triangle-alert"></i></div>' +
         '<p>日記を読み込めませんでした。<br>少し時間をおいて再度お試しください。</p></div>';
+      refreshIcons();
     }
 
     function renderLoading() {
       document.getElementById('diaryList').innerHTML =
-        '<div class="empty-state"><div class="empty-state-icon">⏳</div><p>日記を読み込んでいます...</p></div>';
+        '<div class="empty-state"><div class="empty-state-icon"><i data-lucide="hourglass"></i></div><p>日記を読み込んでいます...</p></div>';
+      refreshIcons();
+    }
+
+    function refreshIcons() {
+      if (window.lucide) lucide.createIcons();
     }
 
     function toggleMenu() {
