@@ -1671,6 +1671,38 @@
       letter-spacing: 0.04em;
       max-width: none;
     }
+
+    /* ===== フッター：画面が狭いときは中央にそろえて整理 ===== */
+    @media (max-width: 900px) {
+      .footer { text-align: center; padding: 56px 24px 0; }
+      .footer::after { display: none; }
+      .footer-grid {
+        grid-template-columns: 1fr;
+        gap: 0;
+        padding-bottom: 40px;
+        max-width: 420px;
+      }
+      .footer-brand, .footer-links { text-align: center; }
+      .footer-brand h3 { font-size: 1.25rem; margin-bottom: 8px; }
+      .footer-brand p { font-size: 0.82rem; }
+      .footer-sns { justify-content: center; margin: 18px 0 32px; }
+      .footer-links {
+        border-top: 1px solid rgba(3, 144, 214, 0.16);
+        padding-top: 26px;
+        margin-top: 26px;
+      }
+      .footer-grid > div:nth-child(2).footer-links { margin-top: 0; }
+      .footer-links h4 { margin-bottom: 14px; }
+      .footer-links a { padding: 7px 0; font-size: 0.88rem; }
+      /* メニューは2列にして縦の長さを抑える */
+      .footer-grid > div:nth-child(2).footer-links {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        column-gap: 16px;
+      }
+      .footer-grid > div:nth-child(2).footer-links h4 { grid-column: 1 / -1; justify-self: center; }
+      .footer-grid > div:nth-child(2).footer-links a:last-child { grid-column: 1 / -1; }
+    }
   </style>
 </head>
 <body>
