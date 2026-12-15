@@ -159,6 +159,8 @@ function makeSky() {
         vec3 d = normalize(vDir);
         float h = d.y;
         vec3 col = uPaper;
+        // 原画のように水平線の近くを墨のぼかしで暗くする
+        col = mix(col, vec3(0.50, 0.50, 0.49), (1.0 - smoothstep(0.0, 0.16, h)) * 0.55);
         col = mix(col, uPale, smoothstep(0.18, 0.32, h) * 0.55);
         col = mix(col, uAi, smoothstep(0.32, 0.6, h));
         // たなびく雲（平らな帯）
@@ -209,94 +211,88 @@ function dotTexture() {
   return new CanvasTexture(c);
 }
 
-// ---- 大波: 断面の曲線を横に伸ばし、波頭を白い爪のように描く ----
+// ---- 大波: 北斎「神奈川沖浪裏」（1831年頃・パブリックドメイン）の波を版の5色（墨・藍・縹・水色・白）に分けて切り抜いたもの ----
+// 1枚の細かい板に貼り、波頭と手前の泡だけを前に反らせて立体にする（継ぎ目が出ないよう変形は連続した重みで）。
+// 板はいつもカメラの方を向くので、どこから見ても原画の形のまま。爪は版木の線が揺らぐように小刻みに動かす
+const GW = { w: 2046, h: 1426, rect: [8, 8, 2030, 1410] };
+const GW_K = 30 / GW.w; // テクスチャ1pxあたりの大きさ
+function plainDot() {
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const x = c.getContext('2d');
+  x.fillStyle = '#f6f1e0'; x.beginPath(); x.arc(16, 16, 14, 0, Math.PI * 2); x.fill();
+  return new CanvasTexture(c);
+}
 function makeGreatWave() {
-  const prof = new CatmullRomCurve3([
-    [-16, -2], [-10, 2.5], [-5, 7.5], [-1.5, 11.5], [2, 13.5], [5.5, 13], [8, 11],
-    [8.8, 8.6], [7.6, 6.8], [5.8, 6.4],
-  ].map(([z, y]) => new Vector3(0, y, z)));
-  const NT = 160, NX = 140, W = 40;
-  const pts = prof.getPoints(NT);
-  const pos = [], uv = [], idx = [];
-  for (let i = 0; i <= NX; i++) {
-    const u = i / NX;
-    const x = (u - 0.5) * W;
-    const env = Math.max(Math.exp(-Math.pow(x / 11, 2)), 0.08);
-    for (let j = 0; j <= NT; j++) {
-      const p = pts[j];
-      // 端に行くほど低く、巻きも弱くする
-      const z = MathUtils.lerp(pts[0].z + (p.z - pts[0].z) * 0.55, p.z, env);
-      pos.push(x, p.y * env, z);
-      uv.push(u, j / NT);
-    }
-  }
-  for (let i = 0; i < NX; i++) for (let j = 0; j < NT; j++) {
-    const a = i * (NT + 1) + j, b = a + NT + 1;
-    idx.push(a, b, a + 1, b, b + 1, a + 1);
-  }
-  const geo = new BufferGeometry();
-  geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-  geo.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
+  const g = new Group();
+  const [rx, ry, rw, rh] = GW.rect;
+  const tex = new TextureLoader().load(new URL('media/ukiyoe/gw.png', document.baseURI).href);
+  tex.colorSpace = SRGBColorSpace; tex.anisotropy = 8;
+  const geo = new PlaneGeometry(rw * GW_K, rh * GW_K, 96, 68);
+  geo.translate((rx + rw / 2 - GW.w / 2) * GW_K, -(ry + rh / 2 - GW.h / 2) * GW_K, 0);
   const mat = new ShaderMaterial({
     side: DoubleSide,
-    uniforms: {
-      uTime: { value: 0 }, uSun: { value: SUN_DIR }, uHi: { value: 0.6 }, uLo: { value: 0.1 },
-      uDeep: { value: C.aiDeep }, uAi: { value: C.ai }, uLight: { value: C.aiLight },
-      uWhite: { value: C.white }, uSumi: { value: C.sumi },
-    },
+    uniforms: { map: { value: tex }, uTime: { value: 0 }, uMove: { value: 1 } },
     vertexShader: `
-      uniform float uTime;
+      uniform float uTime, uMove;
       varying vec2 vUv;
-      varying vec3 vN;
       void main() {
         vUv = uv;
-        vN = normalMatrix * normal;
+        // テクスチャ上の位置（px、左上原点）
+        vec2 t = vec2(${rx}.0 + uv.x * ${rw}.0, ${ry}.0 + (1.0 - uv.y) * ${rh}.0);
+        float wc = smoothstep(1150.0, 1950.0, t.x) * (1.0 - smoothstep(450.0, 980.0, t.y)); // 波頭の爪
+        float wf = (1.0 - smoothstep(380.0, 760.0, t.x)) * smoothstep(650.0, 1050.0, t.y); // 手前の泡
+        float wt = 1.0 - smoothstep(0.0, 1100.0, t.y); // 上ほど大きく
         vec3 p = position;
-        p.y += sin(uTime * 0.6 + p.x * 0.15) * 0.25 * uv.y;
-        p.z += sin(uTime * 0.5 + p.x * 0.2) * 0.35 * uv.y * uv.y;
+        float s1 = sin(uTime * 0.55), s2 = sin(uTime * 0.55 + 0.7), s3 = sin(uTime * 0.8 + 1.2);
+        p.z += wc * (2.2 + 0.5 * s1) + wf * 1.6;          // 波頭はカメラ側へ覆いかぶさる
+        p.y += uMove * (wc * 0.35 * s2 + wf * 0.22 * s3 + wt * 0.12 * s1);
+        p.x += uMove * wc * 0.28 * s1;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: `
       ${TOON}
-      uniform float uTime;
-      uniform vec3 uSun, uDeep, uAi, uLight, uWhite, uSumi;
+      uniform sampler2D map;
+      uniform float uTime, uMove;
       varying vec2 vUv;
-      varying vec3 vN;
       void main() {
-        float fadeX = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
-        if (fadeX < 0.02) discard;
-        vec3 n = gl_FrontFacing ? vN : -vN;
-        vec3 col = toon3(n, (viewMatrix * vec4(uSun, 0.0)).xyz, uDeep, uAi, uLight);
-        // 波の筋（版木の彫り）
-        float s = abs(fract(vUv.y * 16.0 + vUv.x * 2.0) - 0.5);
-        col = mix(col, uWhite, (1.0 - aastep(0.06, s)) * smoothstep(0.35, 0.65, vUv.y) * 0.85);
-        col = mix(col, uDeep, (1.0 - aastep(0.03, s)) * (1.0 - smoothstep(0.3, 0.5, vUv.y)) * 0.6);
-        // 波頭：爪のようなギザギザの白
-        float claw = 0.74 + 0.07 * abs(sin(vUv.x * 95.0)) + 0.04 * sin(vUv.x * 23.0 + uTime * 0.8);
-        col = mix(col, uSumi, aastep(claw - 0.018, vUv.y));
-        col = mix(col, uWhite, aastep(claw, vUv.y));
-        col *= 0.96 + 0.06 * grain(floor(gl_FragCoord.xy / 2.0));
+        // 線の揺らぎ（1秒に8コマ、手描きアニメのように）。波頭ほど強く
+        float ts = floor(uTime * 8.0) * uMove;
+        vec2 q = vUv * vec2(20.5, 14.3);
+        float w = 0.35 + smoothstep(0.55, 0.9, vUv.x) * smoothstep(0.35, 0.75, vUv.y) * 1.2;
+        vec2 n = vec2(sin(q.y * 9.0 + ts * 1.7) + sin(q.x * 13.0 - ts * 2.3), cos(q.x * 8.0 + ts * 1.3) + sin(q.y * 11.0 + ts * 2.9));
+        vec4 c = texture2D(map, vUv + n * w * 0.0007 * uMove);
+        if (c.a < 0.5) discard;
+        vec3 col = c.rgb * (0.95 + 0.07 * grain(floor(gl_FragCoord.xy / 2.0)));
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`,
   });
-  const wave = new Mesh(geo, mat);
+  g.add(new Mesh(geo, mat));
 
-  // 波頭から舞うしぶき（白い粒）
-  const N = 140, sp = new Float32Array(N * 3);
-  for (let i = 0; i < N; i++) {
-    const x = (Math.random() - 0.5) * 18;
-    const env = Math.exp(-Math.pow(x / 11, 2));
-    sp.set([x, (12 + Math.random() * 3.5) * env, (6 + Math.random() * 5) * env], i * 3);
-  }
+  // 波頭から散る白い粒（原画の「雪」のようなしぶき）
+  const N = 160, sp = new Float32Array(N * 3), seed = new Float32Array(N * 4);
+  for (let i = 0; i < N; i++) seed.set([Math.random(), Math.random(), Math.random(), Math.random()], i * 4);
   const g2 = new BufferGeometry();
   g2.setAttribute('position', new BufferAttribute(sp, 3));
-  const spray = new Points(g2, new PointsMaterial({ size: 0.55, map: dotTexture(), transparent: true, depthWrite: false, alphaTest: 0.4 }));
-  const g = new Group();
-  g.add(wave, spray);
-  g.userData = { mat };
+  const spray = new Points(g2, new PointsMaterial({ size: 0.3, map: plainDot(), transparent: true, depthWrite: false, alphaTest: 0.4 }));
+  spray.frustumCulled = false;
+  g.add(spray);
+  const T = (tx, ty) => [(tx - GW.w / 2) * GW_K, -(ty - GW.h / 2) * GW_K];
+  g.userData = {
+    update(time, reduce) {
+      mat.uniforms.uTime.value = time;
+      mat.uniforms.uMove.value = reduce ? 0 : 1;
+      for (let i = 0; i < N; i++) {
+        const a = seed[i * 4], b = seed[i * 4 + 1], c = seed[i * 4 + 2], d = seed[i * 4 + 3];
+        const life = reduce ? a : (time * (0.12 + 0.08 * c) + a) % 1;
+        const [sx, sy] = T(1450 + b * 560, 320 + d * 460);
+        sp[i * 3] = sx + life * (1.5 + c * 2.0);
+        sp[i * 3 + 1] = sy + life * 1.2 - life * life * 7.0;
+        sp[i * 3 + 2] = 2.4 + (d - 0.5) * 1.5;
+      }
+      g2.attributes.position.needsUpdate = true;
+    },
+  };
   return g;
 }
 
@@ -604,7 +600,7 @@ export function initHero3D(canvas, { onReady } = {}) {
     const bx = travel * Math.cos(BOAT_YAW), bz = -travel * Math.sin(BOAT_YAW);
     ocean.material.uniforms.uTime.value = time;
     ocean.material.uniforms.uOffset.value.set(bx, bz);
-    greatWave.userData.mat.uniforms.uTime.value = time;
+    greatWave.userData.update(time, reduce);
     const hAt = (lx, lz) => {
       const wx = lx * Math.cos(BOAT_YAW) + lz * Math.sin(BOAT_YAW);
       const wz = -lx * Math.sin(BOAT_YAW) + lz * Math.cos(BOAT_YAW);
@@ -653,9 +649,9 @@ export function initHero3D(canvas, { onReady } = {}) {
     spray.geometry.attributes.position.needsUpdate = true;
 
     // 大波は艇の後ろ右手、富士山は波の谷間の向こう
-    greatWave.position.copy(bd).multiplyScalar(narrow ? -40 : -30).addScaledVector(br, narrow ? 10 : 5);
-    greatWave.position.y = -1.2;
-    greatWave.rotation.y = BASE + 0.35;
+    greatWave.position.copy(bd).multiplyScalar(narrow ? -40 : -30).addScaledVector(br, narrow ? -2 : -0.5);
+    greatWave.scale.setScalar(narrow ? 1.0 : 1.08);
+    greatWave.position.y = 6.4 * greatWave.scale.y - 0.9;
     fuji.position.copy(bd).multiplyScalar(-190).addScaledVector(br, narrow ? -18 : -40);
     fuji.position.y = 2;
 
@@ -687,6 +683,8 @@ export function initHero3D(canvas, { onReady } = {}) {
     const right = tmp.set(Math.cos(ang2), 0, -Math.sin(ang2));
     look.set(0, MathUtils.lerp(narrow ? 6.4 : 4.0, 2.3, e), 0).addScaledVector(right, MathUtils.lerp(narrow ? 0 : -4.6 * Math.min(camera.aspect / 1.6, 1.2), 0, e));
     camera.lookAt(look);
+    // 大波はいつもカメラの方を向く（どこから見ても原画の形のまま）
+    greatWave.rotation.y = Math.atan2(camera.position.x - greatWave.position.x, camera.position.z - greatWave.position.z);
 
     renderer.render(scene, camera);
     if (first) { first = false; onReady && onReady(); }
