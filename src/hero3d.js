@@ -8,7 +8,6 @@ import {
   RedFormat, NearestFilter, SRGBColorSpace, NoToneMapping, CatmullRomCurve3, MathUtils
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 // ---- 色（藍・墨・白） ----
 const C = {
@@ -419,10 +418,13 @@ function makeBoat(model) {
   return boat;
 }
 
-function loadModel(url) {
-  const loader = new GLTFLoader();
-  loader.setMeshoptDecoder(MeshoptDecoder);
-  return new Promise((res, rej) => loader.load(url, (g) => res(g.scene), undefined, rej));
+// モデルはJSモジュール（GLBをbase64で埋め込んだもの）として読む。
+// fetchやWebAssemblyを使わないので、制限の厳しい表示環境でも読み込める
+async function loadModel(url) {
+  const { default: b64 } = await import(/* @vite-ignore */ url);
+  const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const gltf = await new GLTFLoader().parseAsync(bin.buffer, '');
+  return gltf.scene;
 }
 
 // カモメ（遠くを飛ぶ「く」の字の鳥）
@@ -481,12 +483,12 @@ export function initHero3D(canvas, { onReady } = {}) {
   const boat = new Group();
   scene.add(boat);
   let loaded = false, introStart = 0;
-  loadModel(new URL(canvas.dataset.model || 'models/boat470.glb', document.baseURI).href).then((model) => {
+  loadModel(new URL(canvas.dataset.model || 'models/boat470.model.js', document.baseURI).href).then((model) => {
     const b = makeBoat(model);
     while (b.children.length) boat.add(b.children[0]);
     boat.userData = b.userData;
     loaded = true;
-  }).catch((e) => { console.warn('boat model', e); });
+  }).catch((e) => { console.warn('boat model', e); loaded = true; }); // 艇が読めなくても海の3Dは出す
   const gulls = makeGulls(isMobile ? 4 : 7);
   scene.add(gulls);
   const spray = makeSpray();
