@@ -3,7 +3,7 @@
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Color, Fog, Vector2, Vector3, Vector4, Group, Mesh,
   PlaneGeometry, SphereGeometry, CylinderGeometry, BoxGeometry, BufferGeometry,
-  BufferAttribute, ShaderMaterial, MeshToonMaterial, MeshBasicMaterial, DoubleSide, BackSide,
+  BufferAttribute, TextureLoader, ShaderMaterial, MeshToonMaterial, MeshBasicMaterial, DoubleSide, BackSide,
   HemisphereLight, DirectionalLight, Points, PointsMaterial, CanvasTexture, DataTexture,
   RedFormat, NearestFilter, SRGBColorSpace, NoToneMapping, CatmullRomCurve3, MathUtils
 } from 'three';
@@ -396,7 +396,30 @@ function dressModel(root) {
   return root;
 }
 
+// AIで作った艇（写真から生成。帆・乗員まで1つのメッシュ）：テクスチャを生かしつつ3段階の陰影と墨の輪郭で浮世絵の世界に合わせる
+const AI_SCALE = 5.6;
+let modelTexUrl = '';
+function makeAiBoat(model) {
+  const boat = new Group();
+  // テクスチャは別のJPG（画像として読むので制限の厳しい表示環境でも読める）
+  const map = new TextureLoader().load(modelTexUrl);
+  map.flipY = false; map.colorSpace = SRGBColorSpace; map.anisotropy = 8;
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    o.material = toon(C.white, { map, side: DoubleSide });
+    o.parent.add(outlineOf(o, 0.0035));
+  });
+  model.scale.setScalar(AI_SCALE);
+  model.position.y = -0.045 * AI_SCALE; // 喫水線を海面に合わせる
+  boat.add(model);
+  boat.userData = { bowX: 0.37 * AI_SCALE };
+  return boat;
+}
+
 function makeBoat(model) {
+  let isAi = false;
+  model.traverse((o) => { if (o.isMesh && o.material && o.material.name === 'ai_boat') isAi = true; });
+  if (isAi) return makeAiBoat(model);
   const boat = new Group();
   boat.add(dressModel(model));
 
@@ -483,7 +506,9 @@ export function initHero3D(canvas, { onReady } = {}) {
   const boat = new Group();
   scene.add(boat);
   let loaded = false, introStart = 0;
-  loadModel(new URL(canvas.dataset.model || 'models/boat470.model.js', document.baseURI).href).then((model) => {
+  const modelUrl = new URL(canvas.dataset.model || 'models/boat470.model.js', document.baseURI).href;
+  modelTexUrl = modelUrl.replace(/\.model\.js$/, '.jpg');
+  loadModel(modelUrl).then((model) => {
     const b = makeBoat(model);
     while (b.children.length) boat.add(b.children[0]);
     boat.userData = b.userData;
@@ -558,16 +583,18 @@ export function initHero3D(canvas, { onReady } = {}) {
     boat.rotateX(heel + roll);
 
     const { boomPivot, main, jibPivot, jib } = boat.userData;
-    boomPivot.rotation.y = 0.32 - gust * 0.08;
-    jibPivot.rotation.y = 0.2;
-    shapeSail(main, time, 0.12, reduce ? 0 : 0.012);
-    shapeSail(jib, time + 1, 0.15, reduce ? 0 : 0.02);
+    if (main) {
+      boomPivot.rotation.y = 0.32 - gust * 0.08;
+      jibPivot.rotation.y = 0.2;
+      shapeSail(main, time, 0.12, reduce ? 0 : 0.012);
+      shapeSail(jib, time + 1, 0.15, reduce ? 0 : 0.02);
+    }
 
     const sp = spray.userData;
     if (!reduce && hb > hc - 0.05) {
       for (let k = 0; k < (isMobile ? 3 : 5) + Math.round(gust * 8); k++) {
         const i = sp.next = (sp.next + 1) % sp.N;
-        tmp.set(2.1, 0.15, (Math.random() - 0.5) * 0.6);
+        tmp.set(boat.userData.bowX || 2.1, 0.15, (Math.random() - 0.5) * 0.6);
         boat.localToWorld(tmp);
         sp.p.set([tmp.x, tmp.y, tmp.z], i * 3);
         fwd.set(Math.random() * 1.5 - 0.3, 1.6 + Math.random() * 2.2, (Math.random() - 0.5) * 3.0).applyAxisAngle(UP, BOAT_YAW);
