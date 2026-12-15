@@ -361,7 +361,15 @@ function sailTexture(label) {
   for (const y of [420, 820, 1220, 1620]) { x.beginPath(); x.moveTo(1024, y); x.lineTo(700, y + 20); x.stroke(); }
   x.strokeStyle = '#15171b'; x.lineWidth = 26;
   x.beginPath(); x.moveTo(13, 0); x.lineTo(13, 2048); x.moveTo(1011, 0); x.lineTo(1011, 2048); x.moveTo(0, 2035); x.lineTo(1024, 2035); x.stroke();
-  if (label) {
+  if (label === 'NUM') {
+    // 470級のマークと帆番号（東経大の艇 JPN 4463）
+    x.textAlign = 'center';
+    x.fillStyle = '#1d3f75'; x.font = 'italic 900 150px "Noto Sans JP", sans-serif';
+    x.fillText('470', 360, 560);
+    x.fillStyle = '#15171b'; x.font = '900 190px "Noto Sans JP", sans-serif';
+    x.fillText('JPN', 420, 1020);
+    x.fillText('4463', 450, 1240);
+  } else if (label) {
     x.fillStyle = '#1d3f75'; x.font = '800 210px "Shippori Mincho B1", serif'; x.textAlign = 'center';
     x.fillText(label, 400, 760);
     x.fillStyle = '#15171b'; x.font = '800 120px "Shippori Mincho B1", serif';
@@ -410,9 +418,41 @@ function makeAiBoat(model) {
     o.parent.add(outlineOf(o, 0.0035));
   });
   model.scale.setScalar(AI_SCALE);
-  model.position.y = -0.045 * AI_SCALE; // 喫水線を海面に合わせる
+  const Y0 = -0.045 * AI_SCALE; // 喫水線を海面に合わせる
+  model.position.y = Y0;
   boat.add(model);
-  boat.userData = { bowX: 0.37 * AI_SCALE };
+
+  // マスト・ブーム・ステー・帆は自前（帆は風で動かす）
+  const ink = new MeshBasicMaterial({ color: C.sumi });
+  const MX = 0.05 * AI_SCALE, DECK = Y0 + 0.11 * AI_SCALE, BOOM = Y0 + 0.19 * AI_SCALE, TOP = DECK + 6.6;
+  const rod = (a, b, r) => {
+    const d = new Vector3().subVectors(b, a);
+    const m = new Mesh(new CylinderGeometry(r, r, d.length(), 8), ink);
+    m.position.copy(a).addScaledVector(d, 0.5);
+    m.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), d.normalize());
+    return m;
+  };
+  const mastFoot = new Vector3(MX, DECK, 0), mastTop = new Vector3(MX - 0.25, TOP, 0);
+  boat.add(rod(mastFoot, mastTop, 0.05));
+  const hound = mastFoot.clone().lerp(mastTop, 0.78);
+  const bow = new Vector3(0.37 * AI_SCALE, DECK, 0);
+  boat.add(rod(hound, bow, 0.012));
+  for (const z of [-0.45, 0.45]) boat.add(rod(hound, new Vector3(MX - 0.2, DECK, z), 0.01));
+
+  const boomPivot = new Group();
+  boomPivot.position.set(MX - 0.02, BOOM, 0);
+  boomPivot.add(rod(new Vector3(0, 0, 0), new Vector3(-2.45, 0, 0), 0.045));
+  const main = makeSail(2.45, TOP - BOOM - 0.2, sailTexture('NUM'));
+  main.position.set(0, 0.04, 0);
+  boomPivot.add(main);
+  boat.add(boomPivot);
+  const jibPivot = new Group();
+  jibPivot.position.copy(bow);
+  const jib = makeSail(1.5, hound.distanceTo(bow) - 0.1, sailTexture());
+  jib.rotation.z = Math.atan2(bow.x - hound.x, hound.y - bow.y) * 0.95;
+  jibPivot.add(jib);
+  boat.add(jibPivot);
+  boat.userData = { bowX: 0.37 * AI_SCALE, boomPivot, main, jibPivot, jib };
   return boat;
 }
 
