@@ -7,6 +7,8 @@ import {
   HemisphereLight, DirectionalLight, Points, PointsMaterial, CanvasTexture, DataTexture,
   RedFormat, NearestFilter, SRGBColorSpace, NoToneMapping, CatmullRomCurve3, MathUtils
 } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 // ---- 色（藍・墨・白） ----
 const C = {
@@ -25,8 +27,12 @@ const TOON = `
   uniform float uHi, uLo;
   vec3 toon3(vec3 n, vec3 l, vec3 dark, vec3 mid, vec3 light) {
     float d = dot(normalize(n), normalize(l));
-    return d > uHi ? light : (d > uLo ? mid : dark);
+    float a = smoothstep(uLo - fwidth(d), uLo + fwidth(d), d);
+    float b = smoothstep(uHi - fwidth(d), uHi + fwidth(d), d);
+    return mix(mix(dark, mid, a), light, b);
   }
+  // 線の太さが画面の解像度に左右されないアンチエイリアス付きのstep
+  float aastep(float t, float v) { float w = max(fwidth(v), 1e-4) * 0.8; return smoothstep(t - w, t + w, v); }
   float grain(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 `;
 
@@ -118,11 +124,11 @@ function makeOcean(segments) {
         float h = vHeight + 0.15 * sin(q.x * 0.9 + q.y * 0.6);
         float lines = abs(fract(h * 2.2) - 0.5);
         float near = 1.0 - smoothstep(18.0, 45.0, dist);
-        col = mix(col, uDeep, step(lines, 0.03) * 0.6 * near);
+        col = mix(col, uDeep, (1.0 - aastep(0.03, lines)) * 0.6 * near);
         // 波頭の白いしぶき（ギザギザの縁）＋墨の縁取り
         float edge = 0.95 + 0.18 * sin(q.x * 3.1 + q.y * 2.3) + 0.1 * sin(q.x * 7.3 - q.y * 5.1 + uTime);
-        col = mix(col, uSumi, step(edge - 0.08, vHeight) * near);
-        col = mix(col, uWhite, step(edge, vHeight));
+        col = mix(col, uSumi, aastep(edge - 0.08, vHeight) * near);
+        col = mix(col, uWhite, aastep(edge, vHeight));
         // 遠くは紙の色に溶かす（浮世絵の水平線）
         col = mix(col, mix(uAi, uPaper, 0.55), smoothstep(70.0, 150.0, dist));
         col = mix(col, uPaper, smoothstep(150.0, 205.0, dist));
@@ -159,8 +165,8 @@ function makeSky() {
         // たなびく雲（平らな帯）
         float az = atan(d.x, d.z);
         float band = sin(az * 3.0 + 1.3) * 0.5 + sin(az * 7.0) * 0.2;
-        float c1 = step(abs(h - 0.13 - band * 0.025), 0.012 + 0.01 * sin(az * 11.0));
-        float c2 = step(abs(h - 0.22 - band * 0.03), 0.009 + 0.008 * sin(az * 9.0 + 2.0));
+        float c1 = 1.0 - aastep(0.012 + 0.01 * sin(az * 11.0), abs(h - 0.13 - band * 0.025));
+        float c2 = 1.0 - aastep(0.009 + 0.008 * sin(az * 9.0 + 2.0), abs(h - 0.22 - band * 0.03));
         col = mix(col, uWhite, max(c1, c2) * 0.9);
         col *= 0.97 + 0.05 * grain(floor(gl_FragCoord.xy / 2.0));
         gl_FragColor = vec4(col, 1.0);
@@ -210,7 +216,7 @@ function makeGreatWave() {
     [-16, -2], [-10, 2.5], [-5, 7.5], [-1.5, 11.5], [2, 13.5], [5.5, 13], [8, 11],
     [8.8, 8.6], [7.6, 6.8], [5.8, 6.4],
   ].map(([z, y]) => new Vector3(0, y, z)));
-  const NT = 70, NX = 60, W = 40;
+  const NT = 160, NX = 140, W = 40;
   const pts = prof.getPoints(NT);
   const pos = [], uv = [], idx = [];
   for (let i = 0; i <= NX; i++) {
@@ -266,12 +272,12 @@ function makeGreatWave() {
         vec3 col = toon3(n, (viewMatrix * vec4(uSun, 0.0)).xyz, uDeep, uAi, uLight);
         // 波の筋（版木の彫り）
         float s = abs(fract(vUv.y * 16.0 + vUv.x * 2.0) - 0.5);
-        col = mix(col, uWhite, step(s, 0.06) * smoothstep(0.35, 0.65, vUv.y) * 0.85);
-        col = mix(col, uDeep, step(s, 0.03) * (1.0 - smoothstep(0.3, 0.5, vUv.y)) * 0.6);
+        col = mix(col, uWhite, (1.0 - aastep(0.06, s)) * smoothstep(0.35, 0.65, vUv.y) * 0.85);
+        col = mix(col, uDeep, (1.0 - aastep(0.03, s)) * (1.0 - smoothstep(0.3, 0.5, vUv.y)) * 0.6);
         // 波頭：爪のようなギザギザの白
         float claw = 0.74 + 0.07 * abs(sin(vUv.x * 95.0)) + 0.04 * sin(vUv.x * 23.0 + uTime * 0.8);
-        col = mix(col, uSumi, step(claw - 0.018, vUv.y));
-        col = mix(col, uWhite, step(claw, vUv.y));
+        col = mix(col, uSumi, aastep(claw - 0.018, vUv.y));
+        col = mix(col, uWhite, aastep(claw, vUv.y));
         col *= 0.96 + 0.06 * grain(floor(gl_FragCoord.xy / 2.0));
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
@@ -304,12 +310,13 @@ function makeFuji() {
     fragmentShader: `
       uniform vec3 uAi, uDeep, uWhite, uSumi, uPaper;
       varying vec3 vP;
+      float aastep(float t, float v) { float w = max(fwidth(v), 1e-4) * 0.8; return smoothstep(t - w, t + w, v); }
       void main() {
         float a = atan(vP.x, vP.z);
         float snow = 3.0 + 1.6 * abs(sin(a * 9.0)) + 0.6 * sin(a * 23.0);
         vec3 col = mix(uDeep, uAi, smoothstep(-7.0, 4.0, vP.y));
-        col = mix(col, uSumi, step(snow - 0.35, vP.y));
-        col = mix(col, uWhite, step(snow, vP.y));
+        col = mix(col, uSumi, aastep(snow - 0.35, vP.y));
+        col = mix(col, uWhite, aastep(snow, vP.y));
         col = mix(col, uPaper, 0.2);
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
@@ -322,60 +329,9 @@ function makeFuji() {
   return g;
 }
 
-// ---- 艇体: 断面をつないで作る（全長4.7m＝470級） ----
-function makeHull() {
-  const L = 4.7, B = 0.84, D = 0.42;
-  const NS = 40, NC = 18;
-  const pos = [], idx = [];
-  const sheer = (s) => 0.38 + 0.12 * Math.pow(s, 2.5);
-  for (let i = 0; i <= NS; i++) {
-    const s = i / NS;
-    const x = -L / 2 + s * L;
-    const b = B * Math.pow(Math.max(1 - Math.pow(s, 2.4), 0), 0.75) * (0.82 + 0.18 * Math.sin(Math.PI * Math.min(s / 0.45, 1) / 2));
-    const keel = -D * (0.55 + 0.45 * Math.sin(Math.PI * Math.min(s * 1.1, 1))) + 0.28 * Math.pow(s, 3);
-    const top = sheer(s);
-    for (let j = 0; j <= NC; j++) {
-      const th = (j / NC) * Math.PI;
-      const t = Math.pow(Math.sin(th), 0.55);
-      pos.push(x, top + (keel - top) * t, b * Math.cos(th));
-    }
-  }
-  for (let i = 0; i < NS; i++) for (let j = 0; j < NC; j++) {
-    const a = i * (NC + 1) + j, b = a + NC + 1;
-    idx.push(a, b, a + 1, b, b + 1, a + 1);
-  }
-  const hull = new BufferGeometry();
-  hull.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-  hull.setIndex(idx);
-  hull.computeVertexNormals();
-
-  const dp = [], di = [];
-  for (let i = 0; i <= NS; i++) {
-    const p0 = i * (NC + 1), p1 = p0 + NC;
-    dp.push(pos[p0 * 3], pos[p0 * 3 + 1], pos[p0 * 3 + 2], pos[p1 * 3], pos[p1 * 3 + 1], pos[p1 * 3 + 2]);
-  }
-  for (let i = 0; i < NS; i++) { const a = i * 2; di.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-  const deck = new BufferGeometry();
-  deck.setAttribute('position', new BufferAttribute(new Float32Array(dp), 3));
-  deck.setIndex(di);
-  deck.computeVertexNormals();
-
-  const g = new Group();
-  const hullMesh = new Mesh(hull, toon(C.white, { side: DoubleSide }));
-  g.add(hullMesh, outlineOf(hullMesh, 0.03));
-  const deckMesh = new Mesh(deck, toon(C.aiPale, { side: DoubleSide }));
-  deckMesh.position.y = 0.002;
-  g.add(deckMesh);
-  const stripe = new Mesh(new BoxGeometry(4.2, 0.06, 0.86), new MeshBasicMaterial({ color: C.ai }));
-  stripe.position.set(-0.15, 0.3, 0);
-  stripe.scale.z = 1.01;
-  g.add(stripe);
-  return g;
-}
-
 // ---- 帆 ----
 function makeSail(width, height, texture) {
-  const geo = new PlaneGeometry(1, 1, 12, 20);
+  const geo = new PlaneGeometry(1, 1, 18, 32);
   const base = geo.attributes.position.array.slice();
   const mesh = new Mesh(geo, toon(C.white, { map: texture, side: DoubleSide }));
   mesh.userData = { base, width, height };
@@ -396,65 +352,91 @@ function shapeSail(mesh, t, camber, flutter) {
 }
 function sailTexture(label) {
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 512;
+  c.width = 1024; c.height = 2048;
   const x = c.getContext('2d');
-  x.fillStyle = '#fbf8ef'; x.fillRect(0, 0, 256, 512);
-  // 縫い目と墨の縁取り（ラフ・リーチ・フット）
-  x.strokeStyle = 'rgba(21,23,27,0.25)'; x.lineWidth = 2;
-  for (let y = 40; y < 512; y += 46) { x.beginPath(); x.moveTo(0, y); x.lineTo(256, y + 10); x.stroke(); }
-  x.strokeStyle = '#15171b'; x.lineWidth = 10;
-  x.beginPath(); x.moveTo(3, 0); x.lineTo(3, 512); x.moveTo(253, 0); x.lineTo(253, 512); x.moveTo(0, 507); x.lineTo(256, 507); x.stroke();
+  x.fillStyle = '#fbf8ef'; x.fillRect(0, 0, 1024, 2048);
+  // パネルの縫い目、バテン、墨の縁取り（ラフ・リーチ・フット）
+  x.strokeStyle = 'rgba(21,23,27,0.22)'; x.lineWidth = 4;
+  for (let y = 150; y < 2048; y += 170) { x.beginPath(); x.moveTo(0, y); x.lineTo(1024, y + 40); x.stroke(); }
+  x.strokeStyle = 'rgba(29,63,117,0.55)'; x.lineWidth = 14;
+  for (const y of [420, 820, 1220, 1620]) { x.beginPath(); x.moveTo(1024, y); x.lineTo(700, y + 20); x.stroke(); }
+  x.strokeStyle = '#15171b'; x.lineWidth = 26;
+  x.beginPath(); x.moveTo(13, 0); x.lineTo(13, 2048); x.moveTo(1011, 0); x.lineTo(1011, 2048); x.moveTo(0, 2035); x.lineTo(1024, 2035); x.stroke();
   if (label) {
-    x.fillStyle = '#1d3f75'; x.font = '900 56px "Shippori Mincho B1", serif'; x.textAlign = 'center';
-    x.fillText(label, 100, 200);
+    x.fillStyle = '#1d3f75'; x.font = '800 210px "Shippori Mincho B1", serif'; x.textAlign = 'center';
+    x.fillText(label, 400, 760);
+    x.fillStyle = '#15171b'; x.font = '800 120px "Shippori Mincho B1", serif';
+    x.fillText('470', 400, 920);
   }
   const tex = new CanvasTexture(c);
   tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = 8;
   return tex;
 }
 
-function makeBoat() {
+// Blenderで作った470級（船体・リグ・乗員）を読み込み、版画風の材質と墨の輪郭線に置き換える
+const MAT_COLORS = {
+  hull: C.white, deck: new Color('#dfe6ee'), cockpit: C.aiPale, stripe: C.ai,
+  spar: C.sumi, rope: C.sumi, foil: C.sumi, skin: new Color('#e9c9a6'), suit: C.sumi, vest: C.ai, cap: C.white,
+};
+function dressModel(root) {
+  const mats = {};
+  const outlines = [];
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const name = (o.material && o.material.name) || 'hull';
+    const flat = name === 'rope' || name === 'spar' || name === 'foil';
+    mats[name] = mats[name] || (flat ? new MeshBasicMaterial({ color: MAT_COLORS[name] || C.sumi }) : toon(MAT_COLORS[name] || C.white, { side: DoubleSide }));
+    o.material = mats[name];
+    if (!flat) outlines.push(o);
+  });
+  outlines.forEach((o) => {
+    const ol = outlineOf(o, o.name.startsWith('Hull') ? 0.022 : 0.012);
+    o.parent.add(ol);
+  });
+  return root;
+}
+
+function makeBoat(model) {
   const boat = new Group();
-  boat.add(makeHull());
-  const sumi = new MeshBasicMaterial({ color: C.sumi });
-  const mastH = 6.8;
-  const mast = new Mesh(new CylinderGeometry(0.04, 0.055, mastH, 8), sumi);
-  mast.position.set(0.55, 0.4 + mastH / 2, 0);
-  boat.add(mast);
+  boat.add(dressModel(model));
 
   const boomPivot = new Group();
   boomPivot.position.set(0.55, 1.25, 0);
-  const boom = new Mesh(new CylinderGeometry(0.035, 0.035, 2.6, 8), sumi);
-  boom.rotation.z = Math.PI / 2;
-  boom.position.x = -1.3;
-  boomPivot.add(boom);
   const main = makeSail(2.55, 5.6, sailTexture('TKU'));
-  main.position.set(0, 0.04, 0);
+  main.position.set(0, 0.06, 0);
   boomPivot.add(main);
   boat.add(boomPivot);
 
   const jibPivot = new Group();
-  jibPivot.position.set(2.25, 0.5, 0);
+  jibPivot.position.set(2.2, 0.52, 0);
   const jib = makeSail(1.55, 4.2, sailTexture());
   jib.rotation.z = 0.36;
   jibPivot.add(jib);
   boat.add(jibPivot);
 
-  // 乗員2人（藍と墨）
-  [[-0.9, C.ai], [0.0, C.sumi]].forEach(([x, col]) => {
-    const p = new Group();
-    const body = new Mesh(new CylinderGeometry(0.16, 0.18, 0.6, 8), toon(col));
-    body.position.y = 0.3;
-    const head = new Mesh(new SphereGeometry(0.12, 12, 8), toon(C.sumi));
-    head.position.y = 0.72;
-    p.add(body, head, outlineOf(body, 0.025));
-    p.position.set(x, 0.45, -0.78);
-    p.rotation.x = -0.9;
-    boat.add(p);
-  });
-
   boat.userData = { boomPivot, main, jibPivot, jib };
   return boat;
+}
+
+function loadModel(url) {
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  return new Promise((res, rej) => loader.load(url, (g) => res(g.scene), undefined, rej));
+}
+
+// カモメ（遠くを飛ぶ「く」の字の鳥）
+function makeGulls(n) {
+  const g = new Group();
+  const mat = new MeshBasicMaterial({ color: C.sumi, side: DoubleSide });
+  for (let i = 0; i < n; i++) {
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, 0, -0.5, 0.15, -0.9, -0.15, 0, 0, 0, 0, 0, -0.5, 0.15, 0.9, -0.15, 0, 0]), 3));
+    const b = new Mesh(geo, mat);
+    b.userData = { phase: Math.random() * 6.28, r: 18 + Math.random() * 16, h: 9 + Math.random() * 6, sp: 0.08 + Math.random() * 0.06, off: Math.random() * 6.28 };
+    g.add(b);
+  }
+  return g;
 }
 
 function makeSpray() {
@@ -478,7 +460,7 @@ export function initHero3D(canvas, { onReady } = {}) {
   } catch (e) {
     return null; // WebGLが使えない端末は静止画のまま
   }
-  renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.5 : 1.75));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.75 : 2));
   renderer.toneMapping = NoToneMapping;
   renderer.outputColorSpace = SRGBColorSpace;
 
@@ -488,15 +470,25 @@ export function initHero3D(canvas, { onReady } = {}) {
   const camera = new PerspectiveCamera(42, 1, 0.1, 900);
 
   scene.add(makeSky());
-  const ocean = makeOcean(isMobile ? 180 : 300);
+  const ocean = makeOcean(isMobile ? 220 : 400);
   scene.add(ocean);
   scene.add(new HemisphereLight('#ffffff', '#9fb4cf', 1.4));
   const sun = new DirectionalLight('#ffffff', 2.2);
   sun.position.copy(SUN_DIR).multiplyScalar(50);
   scene.add(sun);
 
-  const boat = makeBoat();
+  // Blenderで作った470級を読み込んでから表示（読み込み中は写真のまま）
+  const boat = new Group();
   scene.add(boat);
+  let loaded = false, introStart = 0;
+  loadModel(new URL(canvas.dataset.model || 'models/boat470.glb', document.baseURI).href).then((model) => {
+    const b = makeBoat(model);
+    while (b.children.length) boat.add(b.children[0]);
+    boat.userData = b.userData;
+    loaded = true;
+  }).catch((e) => { console.warn('boat model', e); });
+  const gulls = makeGulls(isMobile ? 4 : 7);
+  scene.add(gulls);
   const spray = makeSpray();
   scene.add(spray);
   const greatWave = makeGreatWave();
@@ -527,11 +519,13 @@ export function initHero3D(canvas, { onReady } = {}) {
   const BASE = 0.75;
   const bd = new Vector3(Math.sin(BASE), 0, Math.cos(BASE));
   const br = new Vector3(Math.cos(BASE), 0, -Math.sin(BASE));
-  let t = 0, last = performance.now(), first = true;
+  let t = 0, last = performance.now(), first = true, camFloor = 0;
 
   function frame(now) {
     requestAnimationFrame(frame);
+    if (!loaded) { last = now; return; }
     if (!first && (!state.running || !state.visible)) { last = now; return; }
+    if (first) introStart = now;
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
     if (!reduce) t += dt;
@@ -553,21 +547,23 @@ export function initHero3D(canvas, { onReady } = {}) {
     boat.position.y = MathUtils.lerp(boat.position.y, hc * 0.9 - 0.12, 0.25);
     const pitch = Math.atan2(hb - hs, 4.0);
     const roll = Math.atan2(hp - hst, 1.2) * 0.5;
-    const heel = 0.42 + Math.sin(time * 0.7) * 0.06;
+    // 突風: ときどき大きく傾いて波しぶきが増える
+    const gust = reduce ? 0 : Math.pow(Math.max(0, Math.sin(time * 0.21 + 1.3)), 6);
+    const heel = 0.22 + Math.sin(time * 0.7) * 0.05 + gust * 0.14;
     boat.rotation.set(0, 0, 0);
     boat.rotateY(BOAT_YAW);
     boat.rotateZ(pitch);
     boat.rotateX(heel + roll);
 
     const { boomPivot, main, jibPivot, jib } = boat.userData;
-    boomPivot.rotation.y = 0.32;
+    boomPivot.rotation.y = 0.32 - gust * 0.08;
     jibPivot.rotation.y = 0.2;
     shapeSail(main, time, 0.12, reduce ? 0 : 0.012);
     shapeSail(jib, time + 1, 0.15, reduce ? 0 : 0.02);
 
     const sp = spray.userData;
     if (!reduce && hb > hc - 0.05) {
-      for (let k = 0; k < (isMobile ? 3 : 5); k++) {
+      for (let k = 0; k < (isMobile ? 3 : 5) + Math.round(gust * 8); k++) {
         const i = sp.next = (sp.next + 1) % sp.N;
         tmp.set(2.1, 0.15, (Math.random() - 0.5) * 0.6);
         boat.localToWorld(tmp);
@@ -594,14 +590,33 @@ export function initHero3D(canvas, { onReady } = {}) {
     fuji.position.copy(bd).multiplyScalar(-190).addScaledVector(br, narrow ? -18 : -40);
     fuji.position.y = 2;
 
+    // カモメ: 艇の後ろ上空をゆっくり旋回
+    gulls.position.copy(bd).multiplyScalar(-12);
+    gulls.children.forEach((g) => {
+      const u = g.userData, a = time * u.sp + u.off;
+      g.position.set(Math.cos(a) * u.r, u.h + Math.sin(time * 0.6 + u.phase) * 1.2, Math.sin(a) * u.r * 0.5);
+      g.rotation.set(0, -a - Math.PI / 2, Math.sin(a) * 0.25);
+      g.scale.set(1.6, 1.6 * Math.sin(time * 5 + u.phase) * (reduce ? 0 : 1) + (reduce ? 1 : 0), 1.6);
+    });
+
+    // 登場: 上空から海面へ降りてくる
+    const ip = reduce ? 1 : MathUtils.clamp((now - introStart) / 3200, 0, 1);
+    const ie = 1 - Math.pow(1 - ip, 3);
+
     // カメラ: ゆっくり回り込み＋マウスで少し動く。スクロール（GSAPから受け取る進み具合）で艇の真横まで低く寄る
     const s = state.scroll;
     const e = s * s * (3 - 2 * s);
-    const ang = BASE + Math.sin(time * 0.08) * 0.1 + state.mx * 0.18 + e * 0.9;
+    const ang = BASE + Math.sin(time * 0.08) * 0.1 + state.mx * 0.18 + e * 1.8;
     const dist = MathUtils.lerp(narrow ? 21 : 16, narrow ? 10 : 7.5, e);
-    camera.position.set(Math.sin(ang) * dist, MathUtils.lerp(1.5 + (narrow ? 0.8 : 0), 0.7, e) - state.my * (1 - e), Math.cos(ang) * dist);
-    const right = tmp.set(Math.cos(ang), 0, -Math.sin(ang));
-    look.set(0, MathUtils.lerp(narrow ? 6.4 : 4.0, 2.6, e), 0).addScaledVector(right, MathUtils.lerp(narrow ? 0 : -4.6 * Math.min(camera.aspect / 1.6, 1.2), 0, e));
+    const ang2 = ang - (1 - ie) * 0.9;
+    const dist2 = dist * (1 + (1 - ie) * 1.4);
+    const cx = Math.sin(ang2) * dist2, cz = Math.cos(ang2) * dist2;
+    // 波の下にカメラが潜らないよう、その場所の波の高さより必ず上に置く
+    camFloor = MathUtils.lerp(camFloor, waveHeight(cx + bx, cz + bz, time) + 1.5, 0.12);
+    const cy = MathUtils.lerp(1.5 + (narrow ? 0.8 : 0), 1.7, e) - state.my * (1 - e);
+    camera.position.set(cx, Math.max(cy, camFloor) + (1 - ie) * 22, cz);
+    const right = tmp.set(Math.cos(ang2), 0, -Math.sin(ang2));
+    look.set(0, MathUtils.lerp(narrow ? 6.4 : 4.0, 2.3, e), 0).addScaledVector(right, MathUtils.lerp(narrow ? 0 : -4.6 * Math.min(camera.aspect / 1.6, 1.2), 0, e));
     camera.lookAt(look);
 
     renderer.render(scene, camera);

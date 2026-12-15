@@ -117,6 +117,45 @@ export function initMotion({ onHeroProgress = () => {} } = {}) {
     });
     gsap.to('.cta', { backgroundPositionY: '-160px', ease: 'none', scrollTrigger: { trigger: '.cta', start: 'top bottom', end: 'bottom top', scrub: true } });
 
+    // ---- 12. 下に読むとヘッダーが隠れ、戻ると出てくる。上端に読み進み具合の藍の線 ----
+    const header = $('#header'), nav = $('#nav');
+    lenis.on('scroll', ({ scroll, direction }) => {
+      const hide = direction === 1 && scroll > innerHeight * 0.6 && !(nav && nav.classList.contains('open'));
+      if (direction) header.classList.toggle('hide', hide);
+    });
+    gsap.to('.progress', { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: 0.3 } });
+
+    // ---- 13. 速くスクロールすると写真と英字見出しがしなる ----
+    const skewers = $$('.about-photo, .voice, .sec-en').map((el) => gsap.quickTo(el, 'skewY', { duration: 0.6, ease: 'power3' }));
+    lenis.on('scroll', ({ velocity }) => {
+      const k = gsap.utils.clamp(-5, 5, velocity * 0.12);
+      skewers.forEach((to) => to(k));
+    });
+
+    // ---- 14. 数字が回って止まる ----
+    $$('.stat b').forEach((b) => {
+      const node = b.firstChild;
+      const n = node && node.nodeType === 3 ? parseFloat(node.textContent) : NaN;
+      if (Number.isNaN(n)) {
+        // 数字でない言葉は、文字がランダムに入れ替わってから決まる
+        const final = b.textContent, pool = '風波帆舵海潮凪錨';
+        const o = { p: 0 };
+        gsap.to(o, { p: 1, duration: 1.2, ease: 'power2.out', scrollTrigger: { trigger: '.stats', start: 'top 85%' },
+          onUpdate: () => { const k = Math.floor(o.p * final.length); b.textContent = final.slice(0, k) + [...final.slice(k)].map(() => pool[Math.floor(Math.random() * pool.length)]).join(''); },
+          onComplete: () => { b.textContent = final; } });
+        return;
+      }
+      const o = { v: n === 0 ? 9 : 0 };
+      gsap.to(o, { v: n, duration: 1.6, ease: 'expo.out', scrollTrigger: { trigger: '.stats', start: 'top 85%' },
+        onUpdate: () => { node.textContent = Math.round(o.v); } });
+    });
+
+    // ---- 15. 締めの「いざ、海へ。」は文字が波のように揺れ続ける ----
+    SplitText.create('.cta-big', {
+      type: 'chars',
+      onSplit: (self) => gsap.to(self.chars, { y: -10, duration: 1.1, ease: 'sine.inOut', yoyo: true, repeat: -1, stagger: { each: 0.12, from: 'start' } }),
+    });
+
     return () => { gsap.ticker.remove(raf); lenis.destroy(); };
   });
 
@@ -151,6 +190,36 @@ export function initMotion({ onHeroProgress = () => {} } = {}) {
       off.push(() => { b.removeEventListener('pointermove', move); b.removeEventListener('pointerleave', leave); });
     });
     return () => off.forEach((f) => f());
+  });
+
+  // ---- マウスのある端末：カードが指先に傾く／独自のカーソル ----
+  mm.add('(prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine)', () => {
+    const off = [];
+    const on = (el, ev, f) => { el.addEventListener(ev, f); off.push(() => el.removeEventListener(ev, f)); };
+    $$('.feature, .voice').forEach((c) => {
+      gsap.set(c, { transformPerspective: 900 });
+      const rx = gsap.quickTo(c, 'rotationX', { duration: 0.6, ease: 'power3' });
+      const ry = gsap.quickTo(c, 'rotationY', { duration: 0.6, ease: 'power3' });
+      on(c, 'pointermove', (e) => { const r = c.getBoundingClientRect(); ry(((e.clientX - r.left) / r.width - 0.5) * 12); rx(-((e.clientY - r.top) / r.height - 0.5) * 12); });
+      on(c, 'pointerleave', () => { rx(0); ry(0); });
+    });
+    const ring = document.createElement('div'); ring.className = 'cursor'; ring.setAttribute('aria-hidden', 'true');
+    const dot = document.createElement('div'); dot.className = 'cursor-dot'; dot.setAttribute('aria-hidden', 'true');
+    document.body.append(ring, dot);
+    gsap.set([ring, dot], { autoAlpha: 0 });
+    const rX = gsap.quickTo(ring, 'x', { duration: 0.5, ease: 'power3' }), rY = gsap.quickTo(ring, 'y', { duration: 0.5, ease: 'power3' });
+    const dX = gsap.quickTo(dot, 'x', { duration: 0.08 }), dY = gsap.quickTo(dot, 'y', { duration: 0.08 });
+    on(window, 'pointermove', (e) => {
+      gsap.to([ring, dot], { autoAlpha: 1, duration: 0.3, overwrite: 'auto' });
+      rX(e.clientX); rY(e.clientY); dX(e.clientX); dY(e.clientY);
+      const t = e.target instanceof Element ? e.target : null;
+      const view = t && t.closest('.gallery-strip figure, .about-photo');
+      const link = t && t.closest('a, button');
+      ring.classList.toggle('view', !!view); ring.classList.toggle('link', !view && !!link);
+      ring.textContent = view ? 'VIEW' : '';
+    });
+    on(document, 'pointerleave', () => gsap.to([ring, dot], { autoAlpha: 0, duration: 0.3 }));
+    return () => { off.forEach((f) => f()); ring.parentNode && ring.parentNode.removeChild(ring); dot.parentNode && dot.parentNode.removeChild(dot); };
   });
 
   // 写真やフォントの読み込みで高さが変わったら位置を計算し直す

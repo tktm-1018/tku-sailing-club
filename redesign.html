@@ -271,11 +271,22 @@
       *, *::before, *::after { animation: none !important; transition: none !important; }
       .hero-title .line > span { transform: none; }
     }
+    /* 追加の動き */
+    .header { transition: background .4s, transform .6s var(--ease); }
+    .header.hide { transform: translateY(-100%); }
+    .progress { position: fixed; inset: 0 0 auto; height: 3px; z-index: 60; background: var(--ai); transform-origin: 0 50%; transform: scaleX(0); pointer-events: none; }
+    .motion-on .feature { transition: box-shadow .35s var(--ease); will-change: transform; }
+    .motion-on .feature:hover { transform: none; }
+    .cursor { position: fixed; left: 0; top: 0; z-index: 200; width: 38px; height: 38px; margin: -19px 0 0 -19px; border: 2px solid var(--sumi); border-radius: 50%; pointer-events: none; display: grid; place-items: center; font: 700 11px/1 var(--mincho); letter-spacing: .1em; color: var(--white); transition: width .35s var(--ease), height .35s var(--ease), margin .35s var(--ease), background .35s, border-color .35s; }
+    .cursor.link { width: 64px; height: 64px; margin: -32px 0 0 -32px; background: rgba(29, 63, 117, .18); border-color: var(--ai); }
+    .cursor.view { width: 92px; height: 92px; margin: -46px 0 0 -46px; background: var(--ai); border-color: var(--ai); }
+    .cursor-dot { position: fixed; left: 0; top: 0; z-index: 201; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--ai); pointer-events: none; }
   </style>
 </head>
 <body>
   <div class="curtain" aria-hidden="true"><span>東経大ヨット部</span></div>
 
+  <div class="progress" aria-hidden="true"></div>
   <header class="header" id="header">
     <div class="header-inner">
       <a href="#top" class="logo">TKU YACHT CLUB<span>東京経済大学 体育会ヨット部</span></a>
