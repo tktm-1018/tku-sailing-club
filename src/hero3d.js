@@ -520,9 +520,6 @@ export function initHero3D(canvas, { onReady } = {}) {
     state.mx = e.clientX / innerWidth - 0.5;
     state.my = e.clientY / innerHeight - 0.5;
   }, { passive: true });
-  addEventListener('scroll', () => {
-    state.scroll = MathUtils.clamp(scrollY / (canvas.clientHeight || 1), 0, 1);
-  }, { passive: true });
   new IntersectionObserver(([en]) => { state.visible = en.isIntersecting; }).observe(canvas);
   document.addEventListener('visibilitychange', () => { state.running = !document.hidden; });
 
@@ -597,18 +594,19 @@ export function initHero3D(canvas, { onReady } = {}) {
     fuji.position.copy(bd).multiplyScalar(-190).addScaledVector(br, narrow ? -18 : -40);
     fuji.position.y = 2;
 
-    // カメラ: ゆっくり回り込み＋マウスで少し動く＋スクロールで低く寄る
+    // カメラ: ゆっくり回り込み＋マウスで少し動く。スクロール（GSAPから受け取る進み具合）で艇の真横まで低く寄る
     const s = state.scroll;
-    const ang = BASE + Math.sin(time * 0.08) * 0.1 + state.mx * 0.18;
-    const dist = (narrow ? 21 : 16) - s * 4;
-    camera.position.set(Math.sin(ang) * dist, 1.5 - state.my * 1.0 - s * 1.0 + (narrow ? 0.8 : 0), Math.cos(ang) * dist);
+    const e = s * s * (3 - 2 * s);
+    const ang = BASE + Math.sin(time * 0.08) * 0.1 + state.mx * 0.18 + e * 0.9;
+    const dist = MathUtils.lerp(narrow ? 21 : 16, narrow ? 10 : 7.5, e);
+    camera.position.set(Math.sin(ang) * dist, MathUtils.lerp(1.5 + (narrow ? 0.8 : 0), 0.7, e) - state.my * (1 - e), Math.cos(ang) * dist);
     const right = tmp.set(Math.cos(ang), 0, -Math.sin(ang));
-    look.set(0, narrow ? 6.4 : 4.0, 0).addScaledVector(right, narrow ? 0 : -4.6 * Math.min(camera.aspect / 1.6, 1.2));
+    look.set(0, MathUtils.lerp(narrow ? 6.4 : 4.0, 2.6, e), 0).addScaledVector(right, MathUtils.lerp(narrow ? 0 : -4.6 * Math.min(camera.aspect / 1.6, 1.2), 0, e));
     camera.lookAt(look);
 
     renderer.render(scene, camera);
     if (first) { first = false; onReady && onReady(); }
   }
   requestAnimationFrame(frame);
-  return { renderer };
+  return { renderer, setProgress: (p) => { state.scroll = MathUtils.clamp(p, 0, 1); } };
 }
