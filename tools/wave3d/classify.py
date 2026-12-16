@@ -1,4 +1,8 @@
-# shared: 5-colour classification of the whole crop (same rules as tools/ukiyoe-wave/tex.py)
+# shared: 5-colour classification of the whole crop.
+# Inputs in SRC: lbl2.npy and wave_mask.npy are the arrays 'lbl2' and 'wave_mask' of tools/wave3d/src/labels.npz,
+# crop0.png is tools/wave3d/src/crop0.png.
+# The labels came from the old flat-wave scripts (tools/ukiyoe-wave: seg.py -> cut.py -> cut2.py), which were removed
+# after commit 7e69bc5 and stay in the git history; the rules below are the same as in its tex.py.
 import numpy as np, cv2
 from PIL import Image
 from scipy import ndimage as ndi

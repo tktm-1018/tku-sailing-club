@@ -1,5 +1,6 @@
 # Extended flat texture for the 3D wave: whole wave to a rounded left shoulder, flat base, boat stern removed.
-# canvas T: T.x = 2*crop.x + 8, T.y = 2*crop.y - 34   (old gw.png px + (260, 8)), size 2304 x 1208
+# canvas T: T.x = 2*crop.x + 8, T.y = 2*crop.y - 34, size 2304 x 1208
+# (= pixel of the former flat picture media/ukiyoe/gw.png + (260, 8); that picture was removed after commit 7e69bc5)
 import numpy as np, cv2, json
 from PIL import Image
 from scipy import ndimage as ndi
