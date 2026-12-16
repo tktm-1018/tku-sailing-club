@@ -55,6 +55,7 @@ export function initMotion({ onHeroProgress = () => {} } = {}) {
       },
     });
     heroTl.to('.hero-content', { yPercent: -18, autoAlpha: 0, ease: 'power2.in', duration: 0.35 }, 0)
+      .to('.hero', { '--veil': 0, ease: 'none', duration: 0.35 }, 0) // 文字が消えたら和紙のぼかしも外す
       .to('.hero-scroll', { autoAlpha: 0, duration: 0.2 }, 0)
       .fromTo('.hero-shout', { autoAlpha: 0, scale: 1.25 }, { autoAlpha: 1, scale: 1, ease: 'power3.out', duration: 0.3 }, 0.45)
       .to('.hero-shout', { autoAlpha: 0, yPercent: -30, duration: 0.15 }, 0.88);

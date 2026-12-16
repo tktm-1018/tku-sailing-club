@@ -420,7 +420,7 @@ function makeAiBoat(model) {
 
   // マスト・ブーム・ステー・帆は自前（帆は風で動かす）
   const ink = new MeshBasicMaterial({ color: C.sumi });
-  const MX = 0.05 * AI_SCALE, DECK = Y0 + 0.11 * AI_SCALE, BOOM = Y0 + 0.19 * AI_SCALE, TOP = DECK + 6.6;
+  const MX = -0.02 * AI_SCALE, DECK = Y0 + 0.11 * AI_SCALE, BOOM = Y0 + 0.27 * AI_SCALE, TOP = DECK + 6.6;
   const rod = (a, b, r) => {
     const d = new Vector3().subVectors(b, a);
     const m = new Mesh(new CylinderGeometry(r, r, d.length(), 8), ink);
