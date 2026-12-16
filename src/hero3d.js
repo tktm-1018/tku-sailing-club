@@ -115,19 +115,47 @@ function makeOcean(segments) {
       varying vec3 vWorld;
       varying vec3 vNormal;
       varying float vHeight;
+      // 値ノイズとfBm（波の形をゆらがせる）
+      float hsh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p); vec2 w = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hsh(i), hsh(i + vec2(1, 0)), w.x), mix(hsh(i + vec2(0, 1)), hsh(i + vec2(1, 1)), w.x), w.y);
+      }
+      float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * vnoise(p); p *= 2.03; a *= 0.5; } return v; }
+      // 幅がいつも約1pxの線
+      float hairline(float v, float px) { return 1.0 - smoothstep(0.0, fwidth(v) * px, abs(v)); }
       void main() {
         vec2 q = vWorld.xz + uOffset;
         float dist = length(vWorld.xz - cameraPosition.xz);
-        vec3 col = toon3(vNormal, uSun, uDeep, uAi, uLight);
-        // 彫りの線（波の等高線）
-        float h = vHeight + 0.15 * sin(q.x * 0.9 + q.y * 0.6);
-        float lines = abs(fract(h * 2.2) - 0.5);
-        float near = 1.0 - smoothstep(18.0, 45.0, dist);
-        col = mix(col, uDeep, (1.0 - aastep(0.03, lines)) * 0.6 * near);
-        // 波頭の白いしぶき（ギザギザの縁）＋墨の縁取り
-        float edge = 0.95 + 0.18 * sin(q.x * 3.1 + q.y * 2.3) + 0.1 * sin(q.x * 7.3 - q.y * 5.1 + uTime);
-        col = mix(col, uSumi, aastep(edge - 0.08, vHeight) * near);
-        col = mix(col, uWhite, aastep(edge, vHeight));
+        float near = 1.0 - smoothstep(20.0, 60.0, dist);
+        // 北斎の版の色（原画から採った藍・縹・水色・胡粉）
+        vec3 NAVY = pow(vec3(0.118, 0.227, 0.392), vec3(2.2)), MID = pow(vec3(0.184, 0.396, 0.588), vec3(2.2)), PALE = pow(vec3(0.663, 0.776, 0.827), vec3(2.2)), FOAM = pow(vec3(0.965, 0.945, 0.878), vec3(2.2)), LINE = pow(vec3(0.09, 0.141, 0.251), vec3(2.2));
+        vec2 dir = normalize(vec2(1.0, 0.25)), perp = vec2(-dir.y, dir.x);
+        float along = dot(q, dir), across = dot(q, perp);
+        float n = fbm(q * 0.12 + vec2(uTime * 0.03, 0.0));
+        float hh = vHeight + (n - 0.5) * 0.6;
+        // 面の向きで藍と縹を平塗りで塗り分ける（日の当たる斜面が縹）
+        float lit = dot(normalize(vNormal), uSun) - 0.9 + hh * 0.1;
+        vec3 col = mix(NAVY, MID, aastep(0.0, lit));
+        // 斜面を走る長い筋（原画の右下の波のような藍と水色の縞）
+        float st = sin(across * 2.1 + n * 9.0 + along * 0.05);
+        float st2 = sin(across * 5.3 + n * 14.0 - along * 0.08);
+        float slope = smoothstep(-0.9, -0.1, hh) * (1.0 - smoothstep(0.3, 0.6, hh));
+        col = mix(col, NAVY, aastep(0.8, st) * slope * near);
+        col = mix(col, MID, aastep(0.93, st2) * slope * near);
+        col = mix(col, PALE, aastep(0.975, -st) * slope * near * 0.85);
+        // 波頭：爪のように割れた白い泡。下に水色の帯、縁は細い藍の線
+        // 指のように分かれた泡の縁（太い指＋細い指）
+        float claw = 0.22 * pow(abs(sin(along * 1.7 + n * 10.0)), 0.6) + 0.08 * abs(sin(along * 5.3 + n * 21.0)) + 0.1 * fbm(q * 1.6);
+        float c = 0.38 + claw;
+        col = mix(col, PALE, aastep(c - 0.13, hh));
+        col = mix(col, FOAM, aastep(c, hh));
+        col = mix(col, LINE, hairline(hh - c, 1.4) * near);
+        // 泡の下に散る白い粒
+        vec2 cell = floor(q * 2.2), fr = fract(q * 2.2) - 0.5;
+        float r = hsh(cell);
+        float dotm = (1.0 - smoothstep(0.08, 0.08 + fwidth(fr.x) * 1.5, length(fr - (vec2(hsh(cell + 3.1), hsh(cell + 7.7)) - 0.5) * 0.6)));
+        col = mix(col, FOAM, dotm * step(0.72, r) * aastep(c - 0.75, hh) * (1.0 - aastep(c - 0.13, hh)) * near);
         // 遠くは紙の色に溶かす（浮世絵の水平線）
         col = mix(col, mix(uAi, uPaper, 0.55), smoothstep(70.0, 150.0, dist));
         col = mix(col, uPaper, smoothstep(150.0, 205.0, dist));
@@ -420,7 +448,7 @@ function makeAiBoat(model) {
 
   // マスト・ブーム・ステー・帆は自前（帆は風で動かす）
   const ink = new MeshBasicMaterial({ color: C.sumi });
-  const MX = -0.02 * AI_SCALE, DECK = Y0 + 0.11 * AI_SCALE, BOOM = Y0 + 0.27 * AI_SCALE, TOP = DECK + 6.6;
+  const MX = -0.02 * AI_SCALE, DECK = Y0 + 0.11 * AI_SCALE, BOOM = Y0 + 0.2 * AI_SCALE, TOP = DECK + 6.6;
   const rod = (a, b, r) => {
     const d = new Vector3().subVectors(b, a);
     const m = new Mesh(new CylinderGeometry(r, r, d.length(), 8), ink);
