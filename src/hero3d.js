@@ -250,7 +250,7 @@ function plainDot() {
   x.fillStyle = '#f6f1e0'; x.beginPath(); x.arc(16, 16, 14, 0, Math.PI * 2); x.fill();
   return new CanvasTexture(c);
 }
-function makeGreatWave() {
+export function makeGreatWave() {
   const g = new Group();
   const [rx, ry, rw, rh] = GW.rect;
   const tex = new TextureLoader().load(new URL('media/ukiyoe/gw.png', document.baseURI).href);
@@ -294,7 +294,10 @@ function makeGreatWave() {
         vec2 tp = t + d;
         vec3 p = vec3((tp.x - ${GW.w / 2}.0) * ${GW_K}, -(tp.y - ${GW.h / 2}.0) * ${GW_K}, 0.0);
         // 奥行き：波頭はカメラ側へ巻き出し、うねりに合わせて前後する（横から見ると立体）
-        p.z = curl * (2.0 + 0.9 * sin(ph - 0.6)) + wf * 1.4 + hgt * 0.7 * surge;
+        // 波の殻：空洞を中心に、波頭は手前、波の背は奥へ反らせて、横から見ても巻いた波の形にする
+        float th = atan(r.y, r.x);
+        float shell = cos(th + 0.3) * smoothstep(0.0, 700.0, dist);
+        p.z = 5.0 * shell + curl * (1.2 + 0.9 * sin(ph - 0.6)) + wf * 6.5 + hgt * 0.7 * surge;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: `
@@ -698,7 +701,7 @@ export function initHero3D(canvas, { onReady } = {}) {
 
     // 大波は艇の後ろ右手、富士山は波の谷間の向こう
     greatWave.position.copy(bd).multiplyScalar(narrow ? -34 : -30).addScaledVector(br, narrow ? 7 : -0.5);
-    greatWave.scale.setScalar(narrow ? 0.85 : 1.08);
+    greatWave.scale.setScalar(narrow ? 0.8 : 0.95);
     greatWave.position.y = 6.4 * greatWave.scale.y - 0.9;
     fuji.position.copy(bd).multiplyScalar(-190).addScaledVector(br, narrow ? -18 : -40);
     fuji.position.y = 2;
