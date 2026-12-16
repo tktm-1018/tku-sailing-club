@@ -147,7 +147,7 @@ function makeOcean(segments) {
         // 波頭：爪のように割れた白い泡。下に水色の帯、縁は細い藍の線
         // 指のように分かれた泡の縁（太い指＋細い指）
         float claw = 0.22 * pow(abs(sin(along * 1.7 + n * 10.0)), 0.6) + 0.08 * abs(sin(along * 5.3 + n * 21.0)) + 0.1 * fbm(q * 1.6);
-        float c = 0.38 + claw;
+        float c = 0.5 + claw;
         col = mix(col, PALE, aastep(c - 0.13, hh));
         col = mix(col, FOAM, aastep(c, hh));
         col = mix(col, LINE, hairline(hh - c, 1.4) * near);
@@ -255,26 +255,46 @@ function makeGreatWave() {
   const [rx, ry, rw, rh] = GW.rect;
   const tex = new TextureLoader().load(new URL('media/ukiyoe/gw.png', document.baseURI).href);
   tex.colorSpace = SRGBColorSpace; tex.anisotropy = 8;
-  const geo = new PlaneGeometry(rw * GW_K, rh * GW_K, 96, 68);
-  geo.translate((rx + rw / 2 - GW.w / 2) * GW_K, -(ry + rh / 2 - GW.h / 2) * GW_K, 0);
+  // 細かい格子に貼り、頂点を「骨組み」で動かす（Blenderのジオメトリノードの変形と同じ考え方を頂点シェーダーで）
+  const geo = new PlaneGeometry(1, 1, 150, 104);
   const mat = new ShaderMaterial({
     side: DoubleSide,
     uniforms: { map: { value: tex }, uTime: { value: 0 }, uMove: { value: 1 } },
     vertexShader: `
       uniform float uTime, uMove;
       varying vec2 vUv;
+      vec2 rot(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
       void main() {
         vUv = uv;
-        // テクスチャ上の位置（px、左上原点）
+        // テクスチャ上の位置（px、左上原点・下向きが+y）
         vec2 t = vec2(${rx}.0 + uv.x * ${rw}.0, ${ry}.0 + (1.0 - uv.y) * ${rh}.0);
-        float wc = smoothstep(1150.0, 1950.0, t.x) * (1.0 - smoothstep(450.0, 980.0, t.y)); // 波頭の爪
-        float wf = (1.0 - smoothstep(380.0, 760.0, t.x)) * smoothstep(650.0, 1050.0, t.y); // 手前の泡
-        float wt = 1.0 - smoothstep(0.0, 1100.0, t.y); // 上ほど大きく
-        vec3 p = position;
-        float s1 = sin(uTime * 0.55), s2 = sin(uTime * 0.55 + 0.7), s3 = sin(uTime * 0.8 + 1.2);
-        p.z += wc * (2.2 + 0.5 * s1) + wf * 1.6;          // 波頭はカメラ側へ覆いかぶさる
-        p.y += uMove * (wc * 0.35 * s2 + wf * 0.22 * s3 + wt * 0.12 * s1);
-        p.x += uMove * wc * 0.28 * s1;
+        float T = uTime * uMove;
+        float ph = T * 0.9;                       // 約7秒で1回うねる
+        float surge = sin(ph);
+        float hgt = 1.0 - smoothstep(150.0, 1400.0, t.y); // 上ほど大きく動く
+        vec2 d = vec2(0.0);
+        // 1. 波全体が持ち上がり、前へせり出す
+        d.y -= hgt * hgt * 110.0 * (0.5 + 0.5 * surge);
+        d.x += hgt * 80.0 * surge;
+        // 2. 波頭の巻き込み：波の窪み（爪の下の空洞）の中心のまわりに回る
+        vec2 C = vec2(1460.0, 840.0);
+        vec2 r = t - C;
+        float dist = length(r);
+        float wc = smoothstep(1000.0, 1450.0, t.x) * (1.0 - smoothstep(700.0, 1150.0, t.y));
+        float curl = wc * smoothstep(60.0, 600.0, dist);
+        d += rot(r, curl * (0.1 + 0.14 * sin(ph - 0.6))) - r;
+        // 3. 波の背を駆け上がる流れ
+        d.y += hgt * (1.0 - wc) * 14.0 * sin(t.x * 0.012 + t.y * 0.004 - T * 3.0);
+        // 4. 爪の先のふるえ（場所ごとに位相をずらす）
+        float fin = wc * smoothstep(250.0, 700.0, dist);
+        d += fin * 16.0 * vec2(sin(t.y * 0.05 + T * 4.0), cos(t.x * 0.045 + T * 3.3));
+        // 5. 手前の泡の上下
+        float wf = (1.0 - smoothstep(380.0, 760.0, t.x)) * smoothstep(650.0, 1050.0, t.y);
+        d.y += wf * 18.0 * sin(T * 1.3 + t.x * 0.01);
+        vec2 tp = t + d;
+        vec3 p = vec3((tp.x - ${GW.w / 2}.0) * ${GW_K}, -(tp.y - ${GW.h / 2}.0) * ${GW_K}, 0.0);
+        // 奥行き：波頭はカメラ側へ巻き出し、うねりに合わせて前後する（横から見ると立体）
+        p.z = curl * (2.0 + 0.9 * sin(ph - 0.6)) + wf * 1.4 + hgt * 0.7 * surge;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: `
