@@ -50,14 +50,16 @@ export async function makeGreatWave3D({ modelUrl, base = document.baseURI, canon
   };
 
   // 骨組みの動き（テクスチャpx上の変位 d と奥行きの変化）。uMove=0 のとき変位はゼロで、原画そのままの形になる
-  const VERT = (kind) => `
+  // live = true のときだけ、実写風の材質（live3d.js）が使う法線と位置を足す。版画風の材質が使う live = false では、中身は元のまま
+  const VERT = (kind, live = false) => `
     uniform float uTime, uMove;
     uniform vec3 uCanon;
     attribute float aZ, aZ2;
     ${kind === 'under' ? 'attribute float aUD; varying float vUD;' : ''}
     ${kind === 'back' ? 'attribute float aS; varying float vS; varying vec3 vPs;' : ''}
     varying float vGap, vOff;
-    varying vec3 vTk;
+    varying vec3 vTk;${live ? `
+    attribute vec3 aN; varying vec3 vN, vW;` : ''}
     vec2 rot(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
     void main() {
       vec2 t = position.xy / ${meta.xyScale}.0;                 // テクスチャ上の位置（px、左上原点）
@@ -98,7 +100,8 @@ export async function makeGreatWave3D({ modelUrl, base = document.baseURI, canon
       // 裏向きの面（泡の裏・壁の背中）は、正面付近から見ているあいだだけ原画の色そのものにしておくために使う
       vec3 Pw = (modelMatrix * vec4(p, 1.0)).xyz, Cw = (modelMatrix * vec4(uCanon, 1.0)).xyz;
       vOff = 1.0 - dot(normalize(Pw - cameraPosition), normalize(Pw - Cw));
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);${live ? `
+      vN = normalize(mat3(modelMatrix) * aN); vW = Pw;` : ''}
     }`;
   const FRAG_HEAD = `
     uniform sampler2D tFoam, tWater, tBack;
@@ -237,20 +240,24 @@ export async function makeGreatWave3D({ modelUrl, base = document.baseURI, canon
     geo.boundingSphere = bound;
     const m = new Mesh(geo, mat); m.frustumCulled = false; g.add(m); return m;
   };
-  part(iW, aZb, aZf, matWallBack, 'aS', at(D.s));
-  part(iW, aZf, aZb, matWallFront);
-  part(iF, aZu, aZo, matFoamUnder, 'aUD', at(D.ud));
-  part(iF, aZo, aZu, matFoamOut);
+  const parts = {
+    back: part(iW, aZb, aZf, matWallBack, 'aS', at(D.s)),
+    front: part(iW, aZf, aZb, matWallFront),
+    under: part(iF, aZu, aZo, matFoamUnder, 'aUD', at(D.ud)),
+    outer: part(iF, aZo, aZu, matFoamOut),
+  };
   {
     const geo = new BufferGeometry();
     geo.setAttribute('position', at(D.capPos, 3));
     geo.setIndex(at(D.capIdx));
     geo.boundingSphere = bound;
-    const m = new Mesh(geo, matCap); m.frustumCulled = false; g.add(m);
+    const m = new Mesh(geo, matCap); m.frustumCulled = false; g.add(m); parts.cap = m;
   }
   g.userData = {
     uniforms, size: [W / PPU, BASEY / PPU], meta,
     textures: [tFoam, tWater, tBack],
+    // 実写風の材質（live3d.js）が同じ形・同じ動きを使うための入口: 面ごとのメッシュ、頂点シェーダー、形のデータ
+    live: { parts, VERT, D },
     // 確認用: 補間なし・粒なし・動きなしにして、原画の画素と1対1で比べられるようにする
     exact(on) {
       for (const t of [tFoam, tWater]) { t.magFilter = on ? NearestFilter : LinearFilter; t.minFilter = on ? NearestFilter : LinearMipmapLinearFilter; t.needsUpdate = true; }

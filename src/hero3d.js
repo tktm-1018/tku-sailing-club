@@ -9,6 +9,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { makeGreatWave3D } from './wave3d.js';
+import { makeLiveKit, liveBoatMaterials } from './live3d.js';
 
 // ---- 色（藍・墨・白） ----
 const C = {
@@ -21,6 +22,15 @@ const C = {
   sumi: new Color('#15171b'),
 };
 const SUN_DIR = new Vector3(0.45, 0.75, 0.5).normalize();
+// 止まっているときのカメラの方位（艇のまわりの角度）。実写風の太陽は、そのカメラから見て右上の奥に置く（画面の右上に金色の光が来る）
+const VIEW_BASE = 0.75;
+const fromView = (a, el) => {
+  const f = new Vector3(-Math.sin(VIEW_BASE), 0, -Math.cos(VIEW_BASE)), r = new Vector3(Math.cos(VIEW_BASE), 0, -Math.sin(VIEW_BASE));
+  return f.multiplyScalar(Math.cos(a)).addScaledVector(r, Math.sin(a)).multiplyScalar(Math.cos(el)).setY(Math.sin(el)).normalize();
+};
+const LIVE_SUN = fromView(0.17, 0.36);
+// 物に当たる主な光は、右手前の上から（逆光のままだと波も艇も暗く沈むので、空の金色とは別に持つ）
+const LIVE_KEY = fromView(1.75, 0.58);
 
 // 版画っぽく3段階に塗り分けるGLSL
 const TOON = `
@@ -387,10 +397,13 @@ function makeAiBoat(model) {
   // テクスチャは別のJPG（画像として読むので制限の厳しい表示環境でも読める）
   const map = new TextureLoader().load(modelTexUrl);
   map.flipY = false; map.colorSpace = SRGBColorSpace; map.anisotropy = 8;
+  const LM = liveBoatMaterials(), looks = { swap: [], printOnly: [] };
   model.traverse((o) => {
     if (!o.isMesh) return;
     o.material = toon(C.white, { map, side: DoubleSide });
-    o.parent.add(outlineOf(o, 0.0035));
+    looks.swap.push([o, o.material, LM.hull(map)]);
+    const ol = outlineOf(o, 0.0035);
+    o.parent.add(ol); looks.printOnly.push(ol);
   });
   model.scale.setScalar(AI_SCALE);
   const Y0 = -0.045 * AI_SCALE; // 喫水線を海面に合わせる
@@ -405,6 +418,7 @@ function makeAiBoat(model) {
     const m = new Mesh(new CylinderGeometry(r, r, d.length(), 8), ink);
     m.position.copy(a).addScaledVector(d, 0.5);
     m.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), d.normalize());
+    looks.swap.push([m, ink, r > 0.03 ? LM.spar : LM.wire]);
     return m;
   };
   const mastFoot = new Vector3(MX, DECK, 0), mastTop = new Vector3(MX - 0.25, TOP, 0);
@@ -427,7 +441,8 @@ function makeAiBoat(model) {
   jib.rotation.z = Math.atan2(bow.x - hound.x, hound.y - bow.y) * 0.95;
   jibPivot.add(jib);
   boat.add(jibPivot);
-  boat.userData = { bowX: 0.37 * AI_SCALE, boomPivot, main, jibPivot, jib };
+  looks.swap.push([main, main.material, LM.sail(main.material.map)], [jib, jib.material, LM.sail(jib.material.map)]);
+  boat.userData = { bowX: 0.37 * AI_SCALE, boomPivot, main, jibPivot, jib, looks };
   return boat;
 }
 
@@ -491,7 +506,7 @@ function makeSpray() {
   return pts;
 }
 
-export function initHero3D(canvas, { onReady } = {}) {
+export function initHero3D(canvas, { onReady, onLook } = {}) {
   const isMobile = matchMedia('(max-width: 768px)').matches;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let renderer;
@@ -500,7 +515,11 @@ export function initHero3D(canvas, { onReady } = {}) {
   } catch (e) {
     return null; // WebGLが使えない端末は静止画のまま
   }
-  renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.75 : 2));
+  // 描く細かさ。実写風は版画より描く量が多い（ソフトウェア描画で比べて約3.6倍）ので、版画より少し粗くする。
+  // それでも遅い端末では PR_LIVE を1段ずつ下げる（下の「重さの見張り」）
+  const PR_PRINT = Math.min(devicePixelRatio, isMobile ? 1.75 : 2);
+  const PR_LIVE = [...new Set([Math.min(devicePixelRatio, isMobile ? 1.25 : 1.5), Math.min(devicePixelRatio, 1), 0.7])];
+  renderer.setPixelRatio(PR_PRINT);
   renderer.toneMapping = NoToneMapping;
   renderer.outputColorSpace = SRGBColorSpace;
 
@@ -509,10 +528,12 @@ export function initHero3D(canvas, { onReady } = {}) {
   scene.fog = new Fog(C.paper, 120, 380);
   const camera = new PerspectiveCamera(42, 1, 0.1, 900);
 
-  scene.add(makeSky());
+  const printSky = makeSky();
+  scene.add(printSky);
   const ocean = makeOcean(isMobile ? 220 : 400);
   scene.add(ocean);
-  scene.add(new HemisphereLight('#ffffff', '#9fb4cf', 1.4));
+  const hemi = new HemisphereLight('#ffffff', '#9fb4cf', 1.4);
+  scene.add(hemi);
   const sun = new DirectionalLight('#ffffff', 2.2);
   sun.position.copy(SUN_DIR).multiplyScalar(50);
   scene.add(sun);
@@ -527,6 +548,7 @@ export function initHero3D(canvas, { onReady } = {}) {
     const b = makeBoat(model);
     while (b.children.length) boat.add(b.children[0]);
     boat.userData = b.userData;
+    applyLook();
     loaded = true;
   }).catch((e) => { console.warn('boat model', e); loaded = true; }); // 艇が読めなくても海の3Dは出す
   const gulls = makeGulls(isMobile ? 4 : 7);
@@ -542,6 +564,7 @@ export function initHero3D(canvas, { onReady } = {}) {
       // スクロールでカメラが艇の横へ回ると大波は画面の外に出るので、そのあいだは描かない（形を包む球が入っているので判定は安全）
       w.traverse((o) => { if (o.isMesh) o.frustumCulled = true; });
       const sp = makeWaveSpray(w); greatWave.add(w, sp); greatWave.userData = { wave: w, spray: sp };
+      attachLiveWave(); applyLook();
     })
     .catch((e) => { console.warn('wave model', e); })
     .finally(() => { waveDone = true; });
@@ -554,6 +577,98 @@ export function initHero3D(canvas, { onReady } = {}) {
   };
   const fuji = makeFuji();
   scene.add(fuji);
+
+  // ---- 見た目の切り替え（版画 ⇄ 実写）。実写風の部品は live3d.js。形と動きは共通で、材質だけが替わる。
+  // 実写風の部品は最初の表示には要らないので、切り替える少し前（または初めて切り替えるとき）に作る ----
+  let kit = null, liveOcean = null, liveFuji = null, lookMode = 'print';
+  let liveLevel = 0, liveFrames = 0, slowSum = 0, slowN = 0, guard = true, userChose = false, skipSample = false;
+  const softDot = plainDot(), inkDot = spray.material.map;
+  function attachLiveWave() {
+    const g = greatWave.userData;
+    if (!kit || !g.wave || g.live) return;
+    try { g.live = kit.makeWave(g.wave); g.mist = kit.makeSpray(g.wave); greatWave.add(g.mist); } catch (e) { console.warn('live wave', e); }
+  }
+  function ensureLive() {
+    if (kit) return true;
+    try {
+      kit = makeLiveKit(renderer, { waves: WAVES, sunDir: LIVE_SUN, keyDir: LIVE_KEY, mobile: isMobile });
+      liveOcean = kit.makeOcean(); liveFuji = kit.makeFuji(fuji.children[0].geometry);
+      liveOcean.visible = kit.sky.visible = liveFuji.visible = false;
+      scene.add(kit.sky, liveOcean, liveFuji);
+      attachLiveWave();
+    } catch (e) { console.warn('live look', e); kit = null; }   // 実写風が作れない端末では版画のまま
+    return !!kit;
+  }
+  function applyLook() {
+    if (lookMode === 'live' && !ensureLive()) lookMode = 'print';
+    const live = lookMode === 'live';
+    printSky.visible = ocean.visible = fuji.visible = !live;
+    if (kit) kit.sky.visible = liveOcean.visible = liveFuji.visible = live;
+    hemi.color.set(live ? '#b4c0d4' : '#ffffff'); hemi.groundColor.set(live ? '#1c2f49' : '#9fb4cf'); hemi.intensity = live ? 1.0 : 1.4;
+    sun.color.set(live ? '#ffd7a6' : '#ffffff'); sun.intensity = live ? 3.4 : 2.2;
+    sun.position.copy(live ? LIVE_KEY : SUN_DIR).multiplyScalar(50);
+    spray.material.map = live ? softDot : inkDot;
+    const gwl = greatWave.userData;
+    if (gwl.live) gwl.live.setLive(live);
+    if (gwl.spray) gwl.spray.visible = !live;
+    if (gwl.mist) gwl.mist.visible = live;
+    const lk = boat.userData.looks;
+    if (lk) {
+      lk.swap.forEach(([m, a, b]) => { m.material = live ? b : a; });
+      lk.printOnly.forEach((o) => { o.visible = !live; });
+    }
+    if (canvas.parentElement) canvas.parentElement.classList.toggle('live', live);
+  }
+  // 見た目に合った描く細かさにする（見た目を切り替えたときと、重さの見張りが1段下げたとき）
+  function applyRatio() {
+    const pr = lookMode === 'live' ? PR_LIVE[liveLevel] : PR_PRINT;
+    if (renderer.getPixelRatio() !== pr) { renderer.setPixelRatio(pr); resize(); }
+    liveFrames = slowSum = slowN = 0;
+  }
+  // 白い光: 版画の画面がいったん真っ白に光り、同じ構図の実写に変わる。光は文字の上までかぶせる
+  const flash = document.createElement('div');
+  flash.setAttribute('aria-hidden', 'true');
+  flash.style.cssText = 'position:absolute;inset:0;z-index:4;background:#fff;opacity:0;pointer-events:none';
+  if (canvas.parentElement) canvas.parentElement.appendChild(flash);
+  let switching = false, swapped = false, shown = 0, swapAt = 0, auto = canvas.dataset.auto !== 'off', warmed = false;
+  const fadeOut = () => {
+    if (!switching) return;
+    flash.style.transition = 'opacity .9s cubic-bezier(.2, .6, .3, 1)'; flash.style.opacity = '0';
+    switching = swapped = false;
+  };
+  const AUTO_MS = +canvas.dataset.autoMs || 6500;
+  function setLook(v, instant) {
+    const to = v === 'live' ? 'live' : 'print';
+    if (to === lookMode || switching) return;
+    const done = () => { lookMode = to; applyLook(); applyRatio(); onLook && onLook(lookMode); };
+    if (instant || reduce || first || !state.visible || !state.running) { done(); return; }
+    switching = true;
+    flash.style.transition = 'opacity .5s cubic-bezier(.55, 0, .85, .4)'; flash.style.opacity = '1';
+    // 真っ白になってから中身を入れ替える。実写風の部品をここで初めて作る端末では少し時間がかかるが、白い光に隠れて見えない。
+    // 白い光は、新しい見た目で実際に数コマ描けてから引かせる（frame の中）。描画が止まっているときも白いままにはしない
+    setTimeout(() => {
+      done();
+      swapped = true; shown = 0; swapAt = performance.now();
+      setTimeout(fadeOut, 4000);
+    }, 520);
+  }
+  // 実写風の部品とシェーダーを、切り替えの前に用意しておく。シェーダーを裏で組み立てられるブラウザ（Chrome・Edge など）だけ。
+  // それ以外では用意のあいだ画面が止まってしまうので、前もっては作らず、白い光で画面が隠れているあいだに作る
+  const canWarm = renderer.extensions.has('KHR_parallel_shader_compile');
+  function prewarm(time) {
+    if (warmed) return;
+    warmed = true;
+    if (!canWarm || !ensureLive()) return;
+    const keep = lookMode;
+    lookMode = 'live'; applyLook(); kit.update(time);
+    renderer.compileAsync(scene, camera).catch(() => {});
+    lookMode = keep; applyLook();
+  }
+  {
+    const want = canvas.dataset.look || new URLSearchParams(location.hash.slice(1)).get('look');
+    if (want === 'live') { auto = false; userChose = true; lookMode = 'live'; }
+    applyLook(); applyRatio();
+  }
 
   const BOAT_YAW = -1.45;
   const state = { mx: 0, my: 0, scroll: 0, running: true, visible: true };
@@ -571,11 +686,11 @@ export function initHero3D(canvas, { onReady } = {}) {
     state.mx = e.clientX / innerWidth - 0.5;
     state.my = e.clientY / innerHeight - 0.5;
   }, { passive: true });
-  new IntersectionObserver(([en]) => { state.visible = en.isIntersecting; }).observe(canvas);
-  document.addEventListener('visibilitychange', () => { state.running = !document.hidden; });
+  new IntersectionObserver(([en]) => { state.visible = en.isIntersecting; skipSample = true; }).observe(canvas);
+  document.addEventListener('visibilitychange', () => { state.running = !document.hidden; skipSample = true; });
 
   const fwd = new Vector3(), tmp = new Vector3(), look = new Vector3(), UP = new Vector3(0, 1, 0);
-  const BASE = 0.75;
+  const BASE = VIEW_BASE;
   const bd = new Vector3(Math.sin(BASE), 0, Math.cos(BASE));
   const br = new Vector3(Math.cos(BASE), 0, -Math.sin(BASE));
   let t = 0, last = performance.now(), first = true, camFloor = 0;
@@ -585,7 +700,8 @@ export function initHero3D(canvas, { onReady } = {}) {
     if (!loaded || !waveDone) { last = now; return; }
     if (!first && (!state.running || !state.visible)) { last = now; return; }
     if (first) introStart = now;
-    const dt = Math.min((now - last) / 1000, 0.05);
+    const rawDt = (now - last) / 1000;
+    const dt = Math.min(rawDt, 0.05);
     last = now;
     if (!reduce) t += dt;
     const time = t + 4.0;
@@ -657,6 +773,23 @@ export function initHero3D(canvas, { onReady } = {}) {
     }
     fuji.position.copy(bd).multiplyScalar(-190).addScaledVector(br, narrow ? -18 : -40);
     fuji.position.y = 2;
+    // 登場が終わって少ししたら、白い光とともに実写へ（1回だけ。利用者が自分で切り替えたあとは勝手に変えない）
+    if (!first && !reduce && now - introStart > 3700) prewarm(time);
+    if (auto && !first && !reduce && lookMode === 'print' && now - introStart > AUTO_MS) { auto = false; setLook('live'); }
+    if (lookMode === 'live') {
+      kit.update(time);
+      if (gw.live) gw.live.update();
+      if (gw.mist) gw.mist.userData.setView(renderer.domElement.height, camera.fov, wp.sink / wp.scale);
+      // 富士は原画と同じく、波の谷間（えぐれた波面と、垂れ下がる波頭のあいだ）の遠くに小さく見せる
+      liveFuji.position.copy(bd).multiplyScalar(-190).addScaledVector(br, narrow ? -18 : 20);
+      liveFuji.position.y = 1.5; liveFuji.scale.set(0.22, 0.8, 0.22);
+      const u = liveOcean.material.uniforms, th = greatWave.rotation.y;
+      u.uOffset.value.set(bx, bz);
+      u.uBoatDir.value.set(Math.cos(BOAT_YAW), -Math.sin(BOAT_YAW));
+      u.uGW.value.set(greatWave.position.x, greatWave.position.z);
+      u.uGWDir.value.set(Math.cos(th), -Math.sin(th));
+      u.uGWHalf.value = 16.9 * wp.scale;
+    }
 
     // カモメ: 艇の後ろ上空をゆっくり旋回
     gulls.position.copy(bd).multiplyScalar(-12);
@@ -688,8 +821,27 @@ export function initHero3D(canvas, { onReady } = {}) {
     camera.lookAt(look);
 
     renderer.render(scene, camera);
+    if (lookMode === 'live' && kit.finish) kit.finish.render();
+    if (swapped && ++shown >= 3 && now - swapAt >= 180) fadeOut();
+    // 重さの見張り: 実写風で1コマ45ミリ秒（毎秒22コマ）より遅い状態が続いたら、描く細かさを1段下げる。いちばん下でも遅ければ、
+    // 自動で切り替わった場合に限って版画へ戻す（利用者が自分で「実写」を選んだときは戻さない）。切り替え直後の10コマは準備で遅いので
+    // 数えない。タブを離れていた・画面の外にあったあとの最初の1コマも、止まっていた時間が入るので数えない
+    if (lookMode === 'live' && guard && !switching && !first) {
+      if (skipSample) skipSample = false;
+      else if (++liveFrames > 10) { slowSum += Math.min(rawDt, 0.3); slowN++; }
+      if (slowN >= 30) {
+        const slow = slowSum / slowN > 0.045;
+        slowSum = slowN = 0;
+        if (slow && liveLevel < PR_LIVE.length - 1) { liveLevel++; applyRatio(); }
+        else if (slow && !userChose) { guard = false; setLook('print', true); }
+        else if (slow) guard = false;
+      }
+    }
     if (first) { first = false; onReady && onReady(); }
   }
   requestAnimationFrame(frame);
-  return { renderer, setProgress: (p) => { state.scroll = MathUtils.clamp(p, 0, 1); } };
+  return {
+    renderer, setProgress: (p) => { state.scroll = MathUtils.clamp(p, 0, 1); },
+    setLook: (v, instant) => { auto = false; userChose = true; setLook(v, instant); }, getLook: () => lookMode,
+  };
 }

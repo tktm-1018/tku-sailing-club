@@ -48,9 +48,14 @@ export function initMotion({ onHeroProgress = () => {} } = {}) {
     }, 1.2);
 
     // ---- 2. トップ画面を固定し、スクロールで3Dのカメラが艇の真横まで寄る ----
+    // 固定を始める位置は、変形を無視したページ上の位置で決める。'top top' のままだと、幕開けでトップ画面を拡大しているあいだに
+    // 位置の測り直し（ページやフォントの読み込み完了・窓の大きさの変更で起きる）が重なったとき、拡大ぶんだけ上にあると見なされて、
+    // トップ画面が最大34pxほど下へずれたまま固定されてしまう
+    const heroEl = $('.hero');
+    const docTop = (el) => { let y = 0; for (let e = el; e; e = e.offsetParent) y += e.offsetTop; return y; };
     const heroTl = gsap.timeline({
       scrollTrigger: {
-        trigger: '.hero', start: 'top top', end: '+=130%', pin: true, scrub: 1,
+        trigger: heroEl, start: () => docTop(heroEl), end: '+=130%', pin: true, scrub: 1,
         onUpdate: (st) => onHeroProgress(st.progress),
       },
     });

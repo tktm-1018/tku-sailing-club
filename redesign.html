@@ -85,6 +85,21 @@
     .hero-scroll { position: absolute; left: 50%; bottom: 24px; z-index: 2; transform: translateX(-50%); font-family: var(--mincho); font-size: 12px; font-weight: 800; letter-spacing: .4em; color: var(--white); writing-mode: vertical-rl; display: flex; align-items: center; gap: 10px; }
     .hero-scroll::after { content: ''; width: 1px; height: 44px; background: var(--white); animation: drop 2s infinite; transform-origin: top; }
     @keyframes drop { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); } 100% { transform: scaleY(1); opacity: 0; } }
+    /* 実写の見え方（版画が白く光ったあとに切り替わる側）: 文字は白、左のぼかしは夜の藍 */
+    .hero.live::after { background: linear-gradient(90deg, rgba(4, 10, 22, .74) 0%, rgba(4, 10, 22, .60) 30%, rgba(4, 10, 22, .30) 46%, rgba(4, 10, 22, 0) 62%); }
+    .hero.live .hero-title, .hero.live .hero-catch, .hero.live .hero-desc { color: var(--white); }
+    .hero.live .hero-title .stroke, .hero.live .hero-title .dot, .hero.live .hero-univ, .hero.live .hero-catch em { color: #a9c8f0; }
+    .hero.live .hero-desc { text-shadow: 0 1px 10px rgba(4, 10, 22, .6); }
+    .hero-live .header:not(.scrolled) .logo, .hero-live .header:not(.scrolled) .nav a:not(.btn) { color: var(--white); }
+    .hero-live .header:not(.scrolled) .logo span { color: #a9c8f0; }
+    .hero-live .header:not(.scrolled) .nav a:not(.btn)::after { background: var(--white); }
+    .hero-live .header:not(.scrolled) .hamburger span { background: var(--white); }
+    /* 版画 ⇄ 実写 の切り替え */
+    .hero-look { position: absolute; z-index: 3; right: max(24px, (100% - 1200px) / 2); bottom: 26px; display: flex; border: 2px solid var(--sumi); border-radius: var(--r); background: var(--white); box-shadow: 3px 3px 0 var(--sumi); overflow: hidden; }
+    .hero-look[hidden] { display: none; }
+    .hero-look button { min-width: 62px; min-height: 40px; padding: 0 14px; border: 0; background: none; font: 800 13px/1 var(--mincho); letter-spacing: .2em; text-indent: .2em; color: var(--sumi); cursor: pointer; transition: background .25s, color .25s; }
+    .hero-look button + button { border-left: 2px solid var(--sumi); }
+    .hero-look button[aria-pressed="true"] { background: var(--ai); color: var(--white); }
 
     /* ===== Marquee（青海波の帯） ===== */
     .marquee { overflow: hidden; padding: 18px 0; background: var(--ai) var(--seig-ai); background-size: 40px 20px; border-bottom: 3px solid var(--sumi); }
@@ -261,6 +276,9 @@
       .hero .hero-buttons { position: absolute; left: 24px; right: 24px; bottom: 32px; margin: 0; flex-direction: column; gap: 12px; }
       .hero-buttons .btn { min-height: 50px; }
       .hero-scroll { display: none; }
+      .hero.live::after { background: linear-gradient(180deg, rgba(4, 10, 22, .78) 0%, rgba(4, 10, 22, .64) 40%, rgba(4, 10, 22, .28) 56%, rgba(4, 10, 22, 0) 66%); }
+      .hero-look { right: 24px; bottom: 164px; }
+      .hero-look button { min-height: 44px; }
       .timeline { grid-template-columns: 1fr 1fr; }
       .access-map { min-height: 300px; }
       .stat { padding: 22px 16px; }
@@ -323,6 +341,10 @@
     </div>
     <p class="hero-shout" aria-hidden="true">風と共に、<br>仲間と共に。</p>
     <div class="hero-scroll">スクロール</div>
+    <div class="hero-look" role="group" aria-label="絵の見え方" hidden>
+      <button type="button" data-look="print" aria-pressed="true">版画</button>
+      <button type="button" data-look="live" aria-pressed="false">実写</button>
+    </div>
   </section>
 
   <div class="marquee" aria-hidden="true">
@@ -552,7 +574,18 @@
       .then(({ initMotion }) => { clearTimeout(safety); initMotion({ onHeroProgress: (p) => scene3d && scene3d.setProgress(p) }); })
       .catch(() => { clearTimeout(safety); document.documentElement.classList.add('no-motion'); });
     const start = () => import('./js/hero3d.min.js')
-      .then(({ initHero3D }) => { scene3d = initHero3D(canvas, { onReady: () => hero.classList.add('ready') }); })
+      .then(({ initHero3D }) => {
+        // 版画 ⇄ 実写: 少しすると白い光とともに実写に変わる。右下のボタンでいつでも切り替えられる
+        const lookUi = hero.querySelector('.hero-look'), lookBtns = [...lookUi.querySelectorAll('button')];
+        const onLook = (look) => {
+          document.documentElement.classList.toggle('hero-live', look === 'live');
+          lookBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.look === look)));
+        };
+        scene3d = initHero3D(canvas, { onReady: () => hero.classList.add('ready'), onLook });
+        if (!scene3d) return;
+        lookBtns.forEach((b) => b.addEventListener('click', () => scene3d.setLook(b.dataset.look)));
+        lookUi.hidden = false; onLook(scene3d.getLook());
+      })
       .catch(() => {});
     if ('requestIdleCallback' in window) requestIdleCallback(start, { timeout: 1200 }); else setTimeout(start, 300);
   </script>
