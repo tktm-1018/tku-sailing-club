@@ -8,6 +8,7 @@ import {
   RedFormat, NearestFilter, SRGBColorSpace, NoToneMapping, CatmullRomCurve3, MathUtils
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { makeGreatWave3D } from './wave3d.js';
 
 // ---- 色（藍・墨・白） ----
 const C = {
@@ -239,112 +240,39 @@ function dotTexture() {
   return new CanvasTexture(c);
 }
 
-// ---- 大波: 北斎「神奈川沖浪裏」（1831年頃・パブリックドメイン）の波を版の5色（墨・藍・縹・水色・白）に分けて切り抜いたもの ----
-// 1枚の細かい板に貼り、波頭と手前の泡だけを前に反らせて立体にする（継ぎ目が出ないよう変形は連続した重みで）。
-// 板はいつもカメラの方を向くので、どこから見ても原画の形のまま。爪は版木の線が揺らぐように小刻みに動かす
-const GW = { w: 2046, h: 1426, rect: [8, 8, 2030, 1410] };
-const GW_K = 30 / GW.w; // テクスチャ1pxあたりの大きさ
+// ---- 大波: 北斎「神奈川沖浪裏」（1831年頃・パブリックドメイン）を一から起こした立体モデル（形と描き方は src/wave3d.js） ----
+// ここで足すのは、波頭から散る白い粒（原画の「雪」のようなしぶき）だけ。粒も立体モデルと同じ「決まった視点」からの視線に沿って
+// 置くので、止まっているカメラからは、原画の爪の並ぶあたりから散って見える
 function plainDot() {
   const c = document.createElement('canvas'); c.width = c.height = 32;
   const x = c.getContext('2d');
   x.fillStyle = '#f6f1e0'; x.beginPath(); x.arc(16, 16, 14, 0, Math.PI * 2); x.fill();
   return new CanvasTexture(c);
 }
-export function makeGreatWave() {
-  const g = new Group();
-  const [rx, ry, rw, rh] = GW.rect;
-  const tex = new TextureLoader().load(new URL('media/ukiyoe/gw.png', document.baseURI).href);
-  tex.colorSpace = SRGBColorSpace; tex.anisotropy = 8;
-  // 細かい格子に貼り、頂点を「骨組み」で動かす（Blenderのジオメトリノードの変形と同じ考え方を頂点シェーダーで）
-  const geo = new PlaneGeometry(1, 1, 150, 104);
-  const mat = new ShaderMaterial({
-    side: DoubleSide,
-    uniforms: { map: { value: tex }, uTime: { value: 0 }, uMove: { value: 1 } },
-    vertexShader: `
-      uniform float uTime, uMove;
-      varying vec2 vUv;
-      vec2 rot(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
-      void main() {
-        vUv = uv;
-        // テクスチャ上の位置（px、左上原点・下向きが+y）
-        vec2 t = vec2(${rx}.0 + uv.x * ${rw}.0, ${ry}.0 + (1.0 - uv.y) * ${rh}.0);
-        float T = uTime * uMove;
-        float ph = T * 0.9;                       // 約7秒で1回うねる
-        float surge = sin(ph);
-        float hgt = 1.0 - smoothstep(150.0, 1400.0, t.y); // 上ほど大きく動く
-        vec2 d = vec2(0.0);
-        // 1. 波全体が持ち上がり、前へせり出す
-        d.y -= hgt * hgt * 110.0 * (0.5 + 0.5 * surge);
-        d.x += hgt * 80.0 * surge;
-        // 2. 波頭の巻き込み：波の窪み（爪の下の空洞）の中心のまわりに回る
-        vec2 C = vec2(1460.0, 840.0);
-        vec2 r = t - C;
-        float dist = length(r);
-        float wc = smoothstep(1000.0, 1450.0, t.x) * (1.0 - smoothstep(700.0, 1150.0, t.y));
-        float curl = wc * smoothstep(60.0, 600.0, dist);
-        d += rot(r, curl * (0.1 + 0.14 * sin(ph - 0.6))) - r;
-        // 3. 波の背を駆け上がる流れ
-        d.y += hgt * (1.0 - wc) * 14.0 * sin(t.x * 0.012 + t.y * 0.004 - T * 3.0);
-        // 4. 爪の先のふるえ（場所ごとに位相をずらす）
-        float fin = wc * smoothstep(250.0, 700.0, dist);
-        d += fin * 16.0 * vec2(sin(t.y * 0.05 + T * 4.0), cos(t.x * 0.045 + T * 3.3));
-        // 5. 手前の泡の上下
-        float wf = (1.0 - smoothstep(380.0, 760.0, t.x)) * smoothstep(650.0, 1050.0, t.y);
-        d.y += wf * 18.0 * sin(T * 1.3 + t.x * 0.01);
-        vec2 tp = t + d;
-        vec3 p = vec3((tp.x - ${GW.w / 2}.0) * ${GW_K}, -(tp.y - ${GW.h / 2}.0) * ${GW_K}, 0.0);
-        // 奥行き：波頭はカメラ側へ巻き出し、うねりに合わせて前後する（横から見ると立体）
-        // 波の殻：空洞を中心に、波頭は手前、波の背は奥へ反らせて、横から見ても巻いた波の形にする
-        float th = atan(r.y, r.x);
-        float shell = cos(th + 0.3) * smoothstep(0.0, 700.0, dist);
-        p.z = 5.0 * shell + curl * (1.2 + 0.9 * sin(ph - 0.6)) + wf * 6.5 + hgt * 0.7 * surge;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-      }`,
-    fragmentShader: `
-      ${TOON}
-      uniform sampler2D map;
-      uniform float uTime, uMove;
-      varying vec2 vUv;
-      void main() {
-        // 線の揺らぎ（1秒に8コマ、手描きアニメのように）。波頭ほど強く
-        float ts = floor(uTime * 8.0) * uMove;
-        vec2 q = vUv * vec2(20.5, 14.3);
-        float w = 0.35 + smoothstep(0.55, 0.9, vUv.x) * smoothstep(0.35, 0.75, vUv.y) * 1.2;
-        vec2 n = vec2(sin(q.y * 9.0 + ts * 1.7) + sin(q.x * 13.0 - ts * 2.3), cos(q.x * 8.0 + ts * 1.3) + sin(q.y * 11.0 + ts * 2.9));
-        vec4 c = texture2D(map, vUv + n * w * 0.0007 * uMove);
-        if (c.a < 0.5) discard;
-        vec3 col = c.rgb * (0.95 + 0.07 * grain(floor(gl_FragCoord.xy / 2.0)));
-        gl_FragColor = vec4(col, 1.0);
-        #include <colorspace_fragment>
-      }`,
-  });
-  g.add(new Mesh(geo, mat));
-
-  // 波頭から散る白い粒（原画の「雪」のようなしぶき）
+function makeWaveSpray(wave) {
+  const { uniforms, meta } = wave.userData, PPU = meta.ppu, BASEY = meta.baseY, CX = meta.size[0] / 2;
   const N = 160, sp = new Float32Array(N * 3), seed = new Float32Array(N * 4);
   for (let i = 0; i < N; i++) seed.set([Math.random(), Math.random(), Math.random(), Math.random()], i * 4);
-  const g2 = new BufferGeometry();
-  g2.setAttribute('position', new BufferAttribute(sp, 3));
-  const spray = new Points(g2, new PointsMaterial({ size: 0.3, map: plainDot(), transparent: true, depthWrite: false, alphaTest: 0.4 }));
-  spray.frustumCulled = false;
-  g.add(spray);
-  const T = (tx, ty) => [(tx - GW.w / 2) * GW_K, -(ty - GW.h / 2) * GW_K];
-  g.userData = {
-    update(time, reduce) {
-      mat.uniforms.uTime.value = time;
-      mat.uniforms.uMove.value = reduce ? 0 : 1;
-      for (let i = 0; i < N; i++) {
-        const a = seed[i * 4], b = seed[i * 4 + 1], c = seed[i * 4 + 2], d = seed[i * 4 + 3];
-        const life = reduce ? a : (time * (0.12 + 0.08 * c) + a) % 1;
-        const [sx, sy] = T(1450 + b * 560, 320 + d * 460);
-        sp[i * 3] = sx + life * (1.5 + c * 2.0);
-        sp[i * 3 + 1] = sy + life * 1.2 - life * life * 7.0;
-        sp[i * 3 + 2] = 2.4 + (d - 0.5) * 1.5;
-      }
-      g2.attributes.position.needsUpdate = true;
-    },
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new BufferAttribute(sp, 3));
+  const pts = new Points(geo, new PointsMaterial({ size: 0.3, map: plainDot(), transparent: true, depthWrite: false, alphaTest: 0.4 }));
+  pts.frustumCulled = false;
+  pts.userData.update = (time, reduce) => {
+    const C = uniforms.uCanon.value;
+    for (let i = 0; i < N; i++) {
+      const a = seed[i * 4], b = seed[i * 4 + 1], c = seed[i * 4 + 2], d = seed[i * 4 + 3];
+      const life = reduce ? a : (time * (0.12 + 0.08 * c) + a) % 1;
+      // 原画の上の位置（爪の並ぶあたり）から出て、右下へ落ちる
+      const x = (1702 + b * 560 - CX) / PPU + life * (1.5 + c * 2.0);
+      const y = (BASEY - (320 + d * 460)) / PPU + life * 1.2 - life * life * 7.0;
+      const k = 1 - (6.3 + (d - 0.5)) / C.z;         // 爪（最大で約4.7、うねりで約6まで出る）より手前
+      sp[i * 3] = C.x + k * (x - C.x);
+      sp[i * 3 + 1] = C.y + k * (y - C.y);
+      sp[i * 3 + 2] = C.z * (1 - k);
+    }
+    geo.attributes.position.needsUpdate = true;
   };
-  return g;
+  return pts;
 }
 
 // ---- 富士山: 藍の山肌＋ギザギザの雪 ----
@@ -605,8 +533,25 @@ export function initHero3D(canvas, { onReady } = {}) {
   scene.add(gulls);
   const spray = makeSpray();
   scene.add(spray);
-  const greatWave = makeGreatWave();
+  // 大波（立体モデル）は形と模様が読めてから海に置く。読めなかった場合は大波なしで、ほかの3Dはそのまま出す
+  const greatWave = new Group();
   scene.add(greatWave);
+  let waveDone = false;
+  makeGreatWave3D({ modelUrl: new URL(canvas.dataset.wave || 'models/wave3d.model.js', document.baseURI).href })
+    .then((w) => {
+      // スクロールでカメラが艇の横へ回ると大波は画面の外に出るので、そのあいだは描かない（形を包む球が入っているので判定は安全）
+      w.traverse((o) => { if (o.isMesh) o.frustumCulled = true; });
+      const sp = makeWaveSpray(w); greatWave.add(w, sp); greatWave.userData = { wave: w, spray: sp };
+    })
+    .catch((e) => { console.warn('wave model', e); })
+    .finally(() => { waveDone = true; });
+  // 大波の置き方（横長 / 縦長の画面）: 艇の後ろへ back、右へ side、大きさ scale。sink は足元を海面の下へ沈める深さ
+  // （うねりの谷でも底が見えない深さ）。camDist・camY は、止まっているときのカメラの位置（下のカメラの式で、スクロール0・揺れ0のとき）。
+  // 大波の「原画どおりに見える視点」をそこに合わせるので、止まっているときは原画のまま、カメラが動くと立体として見える
+  const WAVE_PLACE = {
+    wide: { back: 30, side: -2.25, scale: 0.97, sink: 2.1, camDist: 16, camY: 1.9 },
+    narrow: { back: 34, side: 5.5, scale: 0.84, sink: 2.0, camDist: 20, camY: 4.1 },
+  };
   const fuji = makeFuji();
   scene.add(fuji);
 
@@ -637,7 +582,7 @@ export function initHero3D(canvas, { onReady } = {}) {
 
   function frame(now) {
     requestAnimationFrame(frame);
-    if (!loaded) { last = now; return; }
+    if (!loaded || !waveDone) { last = now; return; }
     if (!first && (!state.running || !state.visible)) { last = now; return; }
     if (first) introStart = now;
     const dt = Math.min((now - last) / 1000, 0.05);
@@ -651,7 +596,6 @@ export function initHero3D(canvas, { onReady } = {}) {
     const bx = travel * Math.cos(BOAT_YAW), bz = -travel * Math.sin(BOAT_YAW);
     ocean.material.uniforms.uTime.value = time;
     ocean.material.uniforms.uOffset.value.set(bx, bz);
-    greatWave.userData.update(time, reduce);
     const hAt = (lx, lz) => {
       const wx = lx * Math.cos(BOAT_YAW) + lz * Math.sin(BOAT_YAW);
       const wz = -lx * Math.sin(BOAT_YAW) + lz * Math.cos(BOAT_YAW);
@@ -699,10 +643,18 @@ export function initHero3D(canvas, { onReady } = {}) {
     }
     spray.geometry.attributes.position.needsUpdate = true;
 
-    // 大波は艇の後ろ右手、富士山は波の谷間の向こう
-    greatWave.position.copy(bd).multiplyScalar(narrow ? -34 : -30).addScaledVector(br, narrow ? 7 : -0.5);
-    greatWave.scale.setScalar(narrow ? 0.8 : 0.95);
-    greatWave.position.y = 6.4 * greatWave.scale.y - 0.9;
+    // 大波は艇の後ろ右手、富士山は波の谷間の向こう。大波は回さずに据え置く（正面が、止まっているときのカメラを向く）
+    const wp = narrow ? WAVE_PLACE.narrow : WAVE_PLACE.wide, gw = greatWave.userData;
+    greatWave.position.copy(bd).multiplyScalar(-wp.back).addScaledVector(br, wp.side);
+    greatWave.position.y = -wp.sink;
+    greatWave.scale.setScalar(wp.scale);
+    const rx = bd.x * wp.camDist - greatWave.position.x, rz = bd.z * wp.camDist - greatWave.position.z;
+    greatWave.rotation.y = Math.atan2(rx, rz);
+    if (gw.wave) {
+      gw.wave.userData.uniforms.uCanon.value.set(0, (wp.camY + wp.sink) / wp.scale, Math.hypot(rx, rz) / wp.scale);
+      gw.wave.userData.update(time, reduce);
+      gw.spray.userData.update(time, reduce);
+    }
     fuji.position.copy(bd).multiplyScalar(-190).addScaledVector(br, narrow ? -18 : -40);
     fuji.position.y = 2;
 
@@ -734,8 +686,6 @@ export function initHero3D(canvas, { onReady } = {}) {
     const right = tmp.set(Math.cos(ang2), 0, -Math.sin(ang2));
     look.set(0, MathUtils.lerp(narrow ? 7.0 : 4.0, 2.3, e), 0).addScaledVector(right, MathUtils.lerp(narrow ? 0 : -4.6 * Math.min(camera.aspect / 1.6, 1.2), 0, e));
     camera.lookAt(look);
-    // 大波はいつもカメラの方を向く（どこから見ても原画の形のまま）
-    greatWave.rotation.y = Math.atan2(camera.position.x - greatWave.position.x, camera.position.z - greatWave.position.z);
 
     renderer.render(scene, camera);
     if (first) { first = false; onReady && onReady(); }

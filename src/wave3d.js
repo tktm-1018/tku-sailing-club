@@ -22,18 +22,22 @@ function bytes(b64) {
 
 export async function makeGreatWave3D({ modelUrl, base = document.baseURI, canon } = {}) {
   const url = modelUrl || new URL('models/wave3d.model.js', base).href;
-  const { default: model } = await import(/* @vite-ignore */ url);
-  const { meta, b64 } = model, buf = bytes(b64), P = meta.parts;
-  const [W, H] = meta.size, PPU = meta.ppu, BASEY = meta.baseY, ZS = meta.zs;
-  const arr = (T, [off, n]) => new T(buf, off, n);
-
-  const load = (name) => {
-    const t = new TextureLoader().load(new URL(name, base).href);
+  // 模様の2枚（泡の層・水の層）は形のデータと並行して読み、両方そろってから返す。
+  // 模様がまだ無いあいだは全部が透明で何も描かれないので、途中の状態を画面に出さないため
+  const loader = new TextureLoader();
+  const load = async (name) => {
+    const t = await loader.loadAsync(new URL(name, base).href);
     t.colorSpace = SRGBColorSpace; t.anisotropy = 8;
     t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter;
     return t;
   };
-  const tFoam = load('media/ukiyoe/wave-foam.png'), tWater = load('media/ukiyoe/wave-water.png');
+  const texP = Promise.all([load('media/ukiyoe/wave-foam.png'), load('media/ukiyoe/wave-water.png')]);
+  texP.catch(() => {});                                  // 失敗は下の await で受ける（ここでは未処理の拒否にしないだけ）
+  const { default: model } = await import(/* @vite-ignore */ url);
+  const { meta, b64 } = model, buf = bytes(b64), P = meta.parts;
+  const [W, H] = meta.size, PPU = meta.ppu, BASEY = meta.baseY, ZS = meta.zs;
+  const arr = (T, [off, n]) => new T(buf, off, n);
+  const [tFoam, tWater] = await texP;
   // 背中の模様用の小さな地図（原画の1/8）: R = 丸みの始まりの線から内側へ何px入ったか（縁の上では負）、G = 波の峰からの距離
   const BK = meta.back, tBack = new DataTexture(arr(Uint8Array, BK.map), BK.w, BK.h, RGFormat, UnsignedByteType);
   tBack.magFilter = tBack.minFilter = LinearFilter; tBack.generateMipmaps = false; tBack.needsUpdate = true;
