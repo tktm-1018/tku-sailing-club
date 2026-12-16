@@ -167,8 +167,25 @@ meta['parts']['caps']={'nv':len(cp),'pos':push(cp),'idx':push(ci.astype(np.uint1
 blob=b''.join(bufs)
 open(OUT+'wave3d.bin','wb').write(blob)
 js='export default '+json.dumps({'meta':meta,'b64':base64.b64encode(blob).decode()})+';\n'
-open(OUT+'wave3d.model.js','w').write(js)
-print('foam verts %d tris %d | wall verts %d tris %d | caps %d | bin %.0f KB, js gz %.0f KB'%(len(VF),len(TFc),len(VW),len(TWc),len(cp),len(blob)/1024,len(gzip.compress(js.encode()))/1024))
+open(OUT+'wave3d.parts.js','w').write(js)      # the plain two-part model: the reference that pack.mjs compares its small file with
+print('foam verts %d tris %d | wall verts %d tris %d | caps %d | plain: bin %.0f KB, js gz %.0f KB'%(len(VF),len(TFc),len(VW),len(TWc),len(cp),len(blob)/1024,len(gzip.compress(js.encode()))/1024))
+# ---- the same model once more as ONE mesh: the vertices and triangles that the foam shell and the water wall share are
+# listed once, every triangle carries a flag (1 = foam, 2 = wall, 3 = both). pack.mjs turns this into the small file that
+# the site loads (wave3d.model.js), and checks that it unpacks to exactly the two parts written above. Run it after this script.
+inU=inF|inW; idU,TUc=compact(orient(T[inU])); flU=(inF[inU].astype(np.uint8))|(inW[inU].astype(np.uint8)<<1)
+def spread(ids,vals,dt):
+    a=np.zeros(len(V),dt); a[ids]=vals; return a[idU]
+sh={'xy':np.round(V[idU]*8).astype(np.uint16),'zo':spread(idF,zo[idF],np.int16),'zu':spread(idF,zu[idF],np.int16),
+    'zf':spread(idW,zf[idW],np.int16),'zb':spread(idW,zb[idW],np.int16),
+    's':spread(idW,np.clip(np.round(sback*16),0,65535).astype(np.uint16),np.uint16),'ud':spread(idF,np.round(ud*2).astype(np.uint8),np.uint8),
+    'tri':TUc.astype(np.uint32),'flag':flU,'map':np.ascontiguousarray(bmap)}
+sb=[]; so=0; sec={}
+for k,a in sh.items():
+    b=np.ascontiguousarray(a).tobytes(); pad=(-len(b))%4; sec[k]=[so,int(a.size)]; sb.append(b+b'\0'*pad); so+=len(b)+pad
+open(OUT+'wave3d.shared.bin','wb').write(b''.join(sb))
+m2={k:v for k,v in meta.items() if k not in ('parts','back')}; m2['back']={k:v for k,v in meta['back'].items() if k!='map'}
+json.dump({'meta':m2,'nv':int(len(idU)),'nt':int(len(TUc)),'sections':sec},open(OUT+'wave3d.shared.json','w'))
+print('shared mesh: verts %d tris %d (foam only %d, wall only %d, both %d)'%(len(idU),len(TUc),int((flU==1).sum()),int((flU==2).sum()),int((flU==3).sum())))
 # ---- coverage below one pixel: every print pixel of each layer must lie completely under its mesh (checked on a 4x4 grid per pixel)
 def cover(Vm,Tm,mask,name):
     S4=4; cv=np.zeros((H*S4,W*S4),np.uint8)

@@ -4,6 +4,7 @@
 // 頂点はその視点からの視線に沿って奥行きを付けているので、その視点から見ると原画とぴったり重なり、回り込むと立体になる。
 // 形のデータは tools/wave3d（Python + Blender の三角形分割）で作る。泡と水の壁は重なる範囲で同じ三角形を共有していて、
 // 「泡は壁より必ず手前」が頂点ごとに保証されている（＝三角形の中のどの点でも成り立つ）。
+// データは小さく詰めて置いてあり（models/wave3d.model.js）、読み込み時に wave3d-codec.js で元の数値にそのまま戻す。
 // 原画を貼る面はどれも、決まった視点からの視線に対する傾きに上限を付けてある（回り込んでも模様の引き伸ばしは最大約1.8倍）。
 // 立体は輪郭のところで稜線になって裏へ折れ、泡の殻も水の壁も、それぞれの輪郭で厚みがゼロに閉じる。
 // 決まった視点の高さを原画の下端（＝波の足元、海面）に合わせると、足元へ向かう視線がすべて水平になり、立体の底が水平な平面になる。
@@ -12,12 +13,14 @@ import {
   LinearFilter, LinearMipmapLinearFilter, NearestFilter, Vector3, Sphere, DataTexture, RGFormat, UnsignedByteType,
 } from 'three';
 
+import { unpackWave } from './wave3d-codec.js';
+
 const CX = 1152, PAL = { line: '#172440', navy: '#1e3a64', mid: '#2f6596', pale: '#a9c6d3', cream: '#f6f1e0' };
 
 function bytes(b64) {
   const s = atob(b64), u = new Uint8Array(s.length);
   for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
-  return u.buffer;
+  return u;
 }
 
 export async function makeGreatWave3D({ modelUrl, base = document.baseURI, canon } = {}) {
@@ -34,12 +37,11 @@ export async function makeGreatWave3D({ modelUrl, base = document.baseURI, canon
   const texP = Promise.all([load('media/ukiyoe/wave-foam.png'), load('media/ukiyoe/wave-water.png')]);
   texP.catch(() => {});                                  // 失敗は下の await で受ける（ここでは未処理の拒否にしないだけ）
   const { default: model } = await import(/* @vite-ignore */ url);
-  const { meta, b64 } = model, buf = bytes(b64), P = meta.parts;
+  const { meta, b64 } = model, D = unpackWave(bytes(b64), meta);
   const [W, H] = meta.size, PPU = meta.ppu, BASEY = meta.baseY, ZS = meta.zs;
-  const arr = (T, [off, n]) => new T(buf, off, n);
   const [tFoam, tWater] = await texP;
   // 背中の模様用の小さな地図（原画の1/8）: R = 丸みの始まりの線から内側へ何px入ったか（縁の上では負）、G = 波の峰からの距離
-  const BK = meta.back, tBack = new DataTexture(arr(Uint8Array, BK.map), BK.w, BK.h, RGFormat, UnsignedByteType);
+  const BK = meta.back, tBack = new DataTexture(D.map, BK.w, BK.h, RGFormat, UnsignedByteType);
   tBack.magFilter = tBack.minFilter = LinearFilter; tBack.generateMipmaps = false; tBack.needsUpdate = true;
   const uniforms = {
     tFoam: { value: tFoam }, tWater: { value: tWater }, tBack: { value: tBack },
@@ -222,26 +224,27 @@ export async function makeGreatWave3D({ modelUrl, base = document.baseURI, canon
 
   const g = new Group();
   const bound = new Sphere(new Vector3(0, BASEY / PPU / 2, 0), 24);
-  const part = (p, zKey, z2Key, mat, extra) => {
-    const xy = arr(Uint16Array, p.xy), z = arr(Int16Array, p[zKey]), idx = arr(Uint16Array, p.idx);
+  // 頂点は泡と壁で共通の1組。面ごとに違うのは、どの三角形を使うか（泡用・壁用の番号）と、どの奥行きを表・裏に使うかだけ
+  const at = (a, n = 1) => new BufferAttribute(a, n);
+  const aXY = at(D.xy, 2), aZo = at(D.zo), aZu = at(D.zu), aZf = at(D.zf), aZb = at(D.zb), iF = at(D.idxF), iW = at(D.idxW);
+  const part = (index, z, z2, mat, name, extra) => {
     const geo = new BufferGeometry();
-    geo.setAttribute('position', new BufferAttribute(xy, 2));
-    geo.setAttribute('aZ', new BufferAttribute(z, 1));
-    geo.setAttribute('aZ2', new BufferAttribute(arr(Int16Array, p[z2Key]), 1));
-    if (extra === 'ud') geo.setAttribute('aUD', new BufferAttribute(arr(Uint8Array, p.ud), 1));
-    if (extra === 's') geo.setAttribute('aS', new BufferAttribute(arr(Uint16Array, p.s), 1));
-    geo.setIndex(new BufferAttribute(idx, 1));
+    geo.setAttribute('position', aXY);
+    geo.setAttribute('aZ', z);
+    geo.setAttribute('aZ2', z2);
+    if (name) geo.setAttribute(name, extra);
+    geo.setIndex(index);
     geo.boundingSphere = bound;
     const m = new Mesh(geo, mat); m.frustumCulled = false; g.add(m); return m;
   };
-  part(P.wall, 'zb', 'zf', matWallBack, 's');
-  part(P.wall, 'zf', 'zb', matWallFront);
-  part(P.foam, 'zu', 'zo', matFoamUnder, 'ud');
-  part(P.foam, 'zo', 'zu', matFoamOut);
+  part(iW, aZb, aZf, matWallBack, 'aS', at(D.s));
+  part(iW, aZf, aZb, matWallFront);
+  part(iF, aZu, aZo, matFoamUnder, 'aUD', at(D.ud));
+  part(iF, aZo, aZu, matFoamOut);
   {
     const geo = new BufferGeometry();
-    geo.setAttribute('position', new BufferAttribute(arr(Float32Array, P.caps.pos), 3));
-    geo.setIndex(new BufferAttribute(arr(Uint16Array, P.caps.idx), 1));
+    geo.setAttribute('position', at(D.capPos, 3));
+    geo.setIndex(at(D.capIdx));
     geo.boundingSphere = bound;
     const m = new Mesh(geo, matCap); m.frustumCulled = false; g.add(m);
   }
