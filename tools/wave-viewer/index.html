@@ -7,21 +7,35 @@
   <style>
     html, body { margin: 0; height: 100%; background: #f1ead8; font-family: "Noto Sans JP", system-ui, sans-serif; color: #15171b; overflow: hidden; }
     canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
-    .bar { position: fixed; left: 50%; bottom: 20px; translate: -50% 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center;
-      background: #fbf8ef; border: 2px solid #15171b; box-shadow: 3px 3px 0 #15171b; padding: 8px 12px; font-size: 14px; }
-    button { font: inherit; font-weight: 700; padding: 8px 12px; min-height: 40px; border: 2px solid #15171b; background: #fff; cursor: pointer; }
-    button:hover { background: #1d3f75; color: #fff; }
-    .hint { position: fixed; top: 14px; left: 0; right: 0; text-align: center; font-size: 13px; opacity: .7; }
+    .bar { position: fixed; left: 50%; bottom: 16px; translate: -50% 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center;
+      width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box;
+      background: #fbf8ef; border: 2px solid #15171b; box-shadow: 3px 3px 0 #15171b; padding: 8px 10px; font-size: 13px; }
+    button { font: inherit; font-weight: 700; padding: 6px 10px; min-height: 40px; border: 2px solid #15171b; background: #fff; color: #15171b; cursor: pointer; }
+    button:hover, button:focus-visible { background: #1d3f75; color: #fff; }
+    button.key { background: #15171b; color: #fbf8ef; }
+    label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    input[type=range] { width: 90px; accent-color: #1d3f75; }
+    .hint { position: fixed; top: 12px; left: 12px; right: 12px; text-align: center; font-size: 13px; opacity: .75; margin: 0; }
+    #res { flex-basis: 100%; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+    #res:empty { display: none; }
   </style>
 </head>
 <body>
   <canvas id="c"></canvas>
-  <p class="hint">ドラッグで回転・ピンチ/ホイールで拡大</p>
+  <p class="hint">ドラッグで回転・ピンチ/ホイールで拡大。「原画と重ねる」は正面の視点で原画の写しを上に重ねます。「ズレを検査」はこの端末の描画を原画の版と1画素ずつ比べます</p>
   <div class="bar">
     <button id="play">一時停止</button>
     <button id="home">正面</button>
-    <button id="side">斜めから</button>
+    <button id="left">左から</button>
+    <button id="right">右から</button>
+    <button id="side">真横</button>
+    <button id="top">上から</button>
+    <button id="back">後ろ</button>
+    <button id="check" class="key">原画と重ねる</button>
+    <button id="test" class="key">ズレを検査</button>
+    <label>濃さ <input id="ov" type="range" min="0" max="1" step="0.05" value="0"></label>
     <label>速さ <input id="speed" type="range" min="0" max="3" step="0.1" value="1"></label>
+    <output id="res" aria-live="polite"></output>
   </div>
   <script type="module" src="js/wave-viewer.min.js"></script>
 </body>
