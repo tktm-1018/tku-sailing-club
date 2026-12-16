@@ -705,18 +705,28 @@ function makeFinish(renderer, shared) {
 }
 
 // ---- 艇の実写風の材質: 光の当たり方は物理ベース。明るさの丸めは海や空と同じ式にそろえる ----
-function filmic(mat) {
+function filmic(mat, patch) {
   mat.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>',
       'gl_FragColor.rgb = clamp((gl_FragColor.rgb * (2.51 * gl_FragColor.rgb + 0.03)) / (gl_FragColor.rgb * (2.43 * gl_FragColor.rgb + 0.59) + 0.14), 0.0, 1.0);');
+    if (patch) patch(sh);
   };
   return mat;
 }
 export function liveBoatMaterials() {
   return {
     hull: (map) => filmic(new MeshStandardMaterial({ map, side: DoubleSide, roughness: 0.42, metalness: 0.0 })),
-    sail: (map) => filmic(new MeshStandardMaterial({ map, side: DoubleSide, roughness: 0.85, metalness: 0.0 })),
+    sail: (map, side = DoubleSide) => filmic(new MeshStandardMaterial({ map, side, roughness: 0.85, metalness: 0.0 })),
     spar: filmic(new MeshStandardMaterial({ color: '#aeb4bb', roughness: 0.38, metalness: 0.85 })),
     wire: filmic(new MeshStandardMaterial({ color: '#30343a', roughness: 0.5, metalness: 0.6 })),
+    // 一から起こした艇（src/dinghy470.js）: 色は頂点の色。塗装の面のつやは色の明るさから決める（白い船体・デッキはつやあり、
+    // ロープや黒い部品はつや消し）。金属は、まわりの景色の映り込みを持たないので、つや消しの銀色（アルマイト）として描く
+    paint: filmic(new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.0 }), (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
+  roughnessFactor = mix(0.86, 0.36, smoothstep(0.55, 0.8, dot(vColor.rgb, vec3(0.2126, 0.7152, 0.0722))));
+#endif`);
+    }),
+    metal: filmic(new MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.25 })),
   };
 }

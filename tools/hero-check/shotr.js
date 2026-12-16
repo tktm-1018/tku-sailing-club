@@ -1,11 +1,11 @@
-// node shotr.js url out W H [bundle] [scrollY] : hero screenshot with "reduce motion" on (a still, repeatable pose: no intro, no heave).
+// node shotr.js url out W H [bundle] [scrollY] : hero screenshot with "reduce motion" on (a still, repeatable pose: no intro, no heave). DSF=2 で2倍の細かさ。
 // bundle: optional path of another js/hero3d.min.js to serve instead (for before/after comparisons)
 const { chromium } = require('playwright-core');
 const fs = require('fs');
 (async () => {
   const [url, out, w, h, bundle, sy] = process.argv.slice(2);
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const ctx = await b.newContext({ viewport: { width: +w, height: +h }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+  const ctx = await b.newContext({ viewport: { width: +w, height: +h }, deviceScaleFactor: +(process.env.DSF || 1), reducedMotion: 'reduce' });
   const p = await ctx.newPage();
   const errs = [];
   p.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !/GPU stall/.test(m.text())) errs.push(m.text().slice(0, 400)); });

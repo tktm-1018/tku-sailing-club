@@ -10,6 +10,22 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 // 帆の絵（モデルと同じフォルダに置く）。メインは表と裏で別の絵（番号がどちらからも正しく読める）
 export const DINGHY_TEXTURES = { sail_main_s: 'dinghy470-main-s.png', sail_main_p: 'dinghy470-main-p.png', sail_jib: 'dinghy470-jib.png' };
 
+/**
+ * 帆の絵を、モデルとは別に（並行して）読む。画像として読むので、制限の厳しい表示環境でも読める。
+ * @param {string} modelUrl  モデルの URL（絵は同じフォルダにある）
+ * @param {string} variant   '' = 写真のような色, 'print' = 版画の色（墨の縁取りつき。dinghy470-…-print.png）
+ * @returns {Promise<object>} 材質の名前 → テクスチャ。読めなかった絵は null（絵なしで描けるようにする）
+ */
+export function loadDinghyTextures(modelUrl, variant = '', anisotropy = 8) {
+  const loader = new TextureLoader(), out = {};
+  return Promise.all(Object.entries(DINGHY_TEXTURES).map(([slot, file]) => new Promise((done) => {
+    const url = new URL(variant ? file.replace('.png', `-${variant}.png`) : file, modelUrl).href;
+    const t = loader.load(url, () => done(), undefined, () => { out[slot] = null; done(); });
+    t.flipY = false; t.colorSpace = SRGBColorSpace; t.anisotropy = anisotropy;
+    out[slot] = t;
+  }))).then(() => out);
+}
+
 // 読み込んだままの位置と法線は、部品ごとに縮尺の違う整数で入っている。艇の座標の小数に直して、部品の位置・縮尺は使わない形にする
 function bake(mesh) {
   const g = mesh.geometry, p = g.attributes.position, n = g.attributes.normal, v = new Vector3();

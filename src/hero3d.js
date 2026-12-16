@@ -3,13 +3,14 @@
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Color, Fog, Vector2, Vector3, Vector4, Group, Mesh,
   PlaneGeometry, SphereGeometry, CylinderGeometry, BoxGeometry, BufferGeometry,
-  BufferAttribute, TextureLoader, ShaderMaterial, MeshToonMaterial, MeshBasicMaterial, DoubleSide, BackSide,
+  BufferAttribute, TextureLoader, ShaderMaterial, MeshToonMaterial, MeshBasicMaterial, DoubleSide, BackSide, FrontSide,
   HemisphereLight, DirectionalLight, Points, PointsMaterial, CanvasTexture, DataTexture,
   RedFormat, NearestFilter, SRGBColorSpace, NoToneMapping, CatmullRomCurve3, MathUtils
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { makeGreatWave3D } from './wave3d.js';
 import { makeLiveKit, liveBoatMaterials } from './live3d.js';
+import { loadDinghy470, loadDinghyTextures, outlineNormals } from './dinghy470.js';
 
 // ---- 色（藍・墨・白） ----
 const C = {
@@ -471,6 +472,77 @@ function makeBoat(model) {
   return boat;
 }
 
+// ---- 一から起こした470級（models/dinghy470.model.js。形は tools/boat3d、読み込みと動かし方は src/dinghy470.js） ----
+// 版画の見え方: 塗装の面は、頂点の色を版画の色（白・薄藍・縹・藍・墨）に置き換えて3段階に塗る。金属（マスト・ブーム・ワイヤー・金具）は墨一色。
+// 帆は版画用の絵（墨の縁取り、藍の級章、墨の番号）。実写の見え方: live3d.js の材質と、写真のような色の帆の絵。
+// 艇の座標は「船尾が原点、基準線が高さ0」なので、海の上で艇を回す中心（船尾から DINGHY_X）と喫水線を原点に合わせて置く。
+// 船首は、これまでの艇と同じ位置（+2.07）に来る
+const DINGHY_X = 2.63;
+function printPaint() {
+  const m = toon(new Color('#ffffff'), { vertexColors: true });
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uInkW: { value: C.white }, uInkP: { value: C.aiPale }, uInkL: { value: C.aiLight }, uInkA: { value: C.ai }, uInkS: { value: C.sumi } });
+    // 明るい色（船体・デッキ・板・白いロープ）は白、灰色（滑り止め）は薄藍、濃い灰色・黒は墨、色のついたロープは藍か縹
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <color_pars_fragment>', '#include <color_pars_fragment>\nuniform vec3 uInkW, uInkP, uInkL, uInkA, uInkS;')
+      .replace('#include <color_fragment>', `
+#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
+  {
+    float lum = dot(vColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+    float sat = max(vColor.r, max(vColor.g, vColor.b)) - min(vColor.r, min(vColor.g, vColor.b));
+    vec3 ink = lum > 0.7 ? uInkW : lum > 0.4 ? uInkP : lum > 0.15 ? uInkL : uInkS;
+    if (sat > 0.25) ink = lum > 0.4 ? uInkL : uInkA;
+    diffuseColor.rgb *= ink;
+  }
+#endif`);
+  };
+  return m;
+}
+// 墨の輪郭線（裏返した一回り大きい殻）。角で殻が割れないよう、同じ位置の頂点で平均した法線（onormal）の向きへふくらませる。
+// 白い大きな面（船体・デッキ・センターボード・ラダー）は太く、ロープ・金具・ワイヤーは細く（細い物が、墨の線として読める太さになる）
+function inkShell(thick, thin) {
+  return new ShaderMaterial({
+    side: BackSide, vertexColors: true,
+    uniforms: { uThick: { value: thick }, uThin: { value: thin }, uSumi: { value: C.sumi } },
+    vertexShader: `attribute vec3 onormal; uniform float uThick, uThin;
+void main() {
+  float lum = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position + onormal * (lum > 0.84 ? uThick : uThin), 1.0);
+}`,
+    fragmentShader: `uniform vec3 uSumi;
+void main() {
+  gl_FragColor = vec4(uSumi, 1.0);
+  #include <colorspace_fragment>
+}`,
+  });
+}
+function makeDinghy(d, tex) {
+  const boat = new Group(), LM = liveBoatMaterials(), looks = { swap: [], printOnly: [] };
+  const paint = printPaint(), ink = new MeshBasicMaterial({ color: C.sumi }), shell = inkShell(0.02, 0.006);
+  // 水よけの見えないふた: コックピットの床は喫水線より低いので、そのままだと海の面が船の中に描かれる。色は描かず奥行きだけ書く板を、
+  // 艇のあと・海の前に描く（海の renderOrder は 2）
+  const lid = new MeshBasicMaterial({ colorWrite: false, side: DoubleSide });
+  for (const { mesh, kind, slot } of d.meshes) {
+    if (kind === 'mask') { mesh.material = lid; mesh.renderOrder = 1; continue; }
+    if (kind === 'sail') {
+      // メインは表と裏が別の面（番号がどちらからも正しく読める）。ジブは1枚を両面から見る
+      const side = slot === 'sail_jib' ? DoubleSide : FrontSide;
+      mesh.material = toon(new Color('#ffffff'), { map: tex.print[slot] || null, side });
+      looks.swap.push([mesh, mesh.material, LM.sail(tex.live[slot] || null, side)]);
+      continue;
+    }
+    mesh.material = kind === 'metal' ? ink : paint;
+    looks.swap.push([mesh, mesh.material, kind === 'metal' ? LM.metal : LM.paint]);
+    if (!mesh.geometry.attributes.onormal) outlineNormals(mesh.geometry);
+    const ol = new Mesh(mesh.geometry, shell);          // 部品の子にするので、ブームや舵と一緒に動く
+    mesh.add(ol); looks.printOnly.push(ol);
+  }
+  d.root.position.set(-DINGHY_X, -d.meta.waterline, 0);
+  boat.add(d.root);
+  boat.userData = { bowX: d.meta.length - DINGHY_X, dinghy: d, looks };
+  return boat;
+}
+
 // モデルはJSモジュール（GLBをbase64で埋め込んだもの）として読む。
 // fetchやWebAssemblyを使わないので、制限の厳しい表示環境でも読み込める
 async function loadModel(url) {
@@ -531,6 +603,7 @@ export function initHero3D(canvas, { onReady, onLook } = {}) {
   const printSky = makeSky();
   scene.add(printSky);
   const ocean = makeOcean(isMobile ? 220 : 400);
+  ocean.renderOrder = 2;   // 海は、艇と「水よけのふた」（renderOrder 1）のあとに描く（海の面を船の中に描かないため）
   scene.add(ocean);
   const hemi = new HemisphereLight('#ffffff', '#9fb4cf', 1.4);
   scene.add(hemi);
@@ -538,14 +611,18 @@ export function initHero3D(canvas, { onReady, onLook } = {}) {
   sun.position.copy(SUN_DIR).multiplyScalar(50);
   scene.add(sun);
 
-  // Blenderで作った470級を読み込んでから表示（読み込み中は写真のまま）
+  // 艇のモデルを読み込んでから表示（読み込み中は写真のまま）。data-model が dinghy470.model.js なら一から起こした艇、
+  // それ以外はこれまでの艇（写真からAIで作ったもの）
   const boat = new Group();
   scene.add(boat);
   let loaded = false, introStart = 0;
   const modelUrl = new URL(canvas.dataset.model || 'models/boat470.model.js', document.baseURI).href;
   modelTexUrl = modelUrl.replace(/\.model\.js$/, '.jpg');
-  loadModel(modelUrl).then((model) => {
-    const b = makeBoat(model);
+  const boatReady = /dinghy470\.model\.js/.test(modelUrl)
+    ? Promise.all([loadDinghy470(modelUrl), loadDinghyTextures(modelUrl, 'print'), loadDinghyTextures(modelUrl)])
+      .then(([d, print, live]) => makeDinghy(d, { print, live }))
+    : loadModel(modelUrl).then(makeBoat);
+  boatReady.then((b) => {
     while (b.children.length) boat.add(b.children[0]);
     boat.userData = b.userData;
     applyLook();
@@ -593,6 +670,7 @@ export function initHero3D(canvas, { onReady, onLook } = {}) {
     try {
       kit = makeLiveKit(renderer, { waves: WAVES, sunDir: LIVE_SUN, keyDir: LIVE_KEY, mobile: isMobile });
       liveOcean = kit.makeOcean(); liveFuji = kit.makeFuji(fuji.children[0].geometry);
+      liveOcean.renderOrder = 2;
       liveOcean.visible = kit.sky.visible = liveFuji.visible = false;
       scene.add(kit.sky, liveOcean, liveFuji);
       attachLiveWave();
@@ -729,8 +807,12 @@ export function initHero3D(canvas, { onReady, onLook } = {}) {
     boat.rotateZ(pitch);
     boat.rotateX(heel + roll);
 
-    const { boomPivot, main, jibPivot, jib } = boat.userData;
-    if (main) {
+    const { boomPivot, main, jibPivot, jib, dinghy } = boat.userData;
+    if (dinghy) {
+      // ブームと帆が一緒に開き、メインシートが付いていく。帆は後ろの縁ほど大きくはためく
+      dinghy.setBoom(0.32 - gust * 0.08);
+      if (!reduce) dinghy.flutter(time, 0.012);
+    } else if (main) {
       boomPivot.rotation.y = 0.32 - gust * 0.08;
       jibPivot.rotation.y = 0.2;
       shapeSail(main, time, 0.12, reduce ? 0 : 0.012);

@@ -1,7 +1,9 @@
 # 帆の模様（平塗りの PNG）を作る。帆を平らに広げた座標（m）で描く。
 # 実行: python3 tools/boat3d/sail_tex.py [出力フォルダ]   （既定は models/）
-# 出力: dinghy470-main-s.png（メインの右舷の面）, dinghy470-main-p.png（左舷の面）, dinghy470-jib.png
-# 番号と級章は両面に貼る（右舷が上、規則どおり）。反対の面のものは布ごしに薄く裏返しで見える。
+# 出力: dinghy470-main-s.png（メインの右舷の面）, dinghy470-main-p.png（左舷の面）, dinghy470-jib.png  … 写真のような色（確認用ページ・実写の見え方）
+#       dinghy470-main-s-print.png, dinghy470-main-p-print.png, dinghy470-jib-print.png              … 版画の色（トップページの版画の見え方）
+# 番号と級章は両面に貼る（右舷が上、規則どおり）。写真のような色では、反対の面のものが布ごしに薄く裏返しで見える。
+# 版画の色は、和紙の白・墨・藍だけで描き、帆の縁を墨で縁取る（反対の面の文字は描かない）。
 import os
 import sys
 import math
@@ -15,24 +17,33 @@ import lines as L   # noqa: E402
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', '..', 'models')
 SS = 3   # 縁をなめらかにするため、いったん大きく描いてから縮める
 
-SAIL = (245, 245, 241)
-SEAM = (224, 226, 223)
-TAPE = (251, 251, 249)
-TAPE_EDGE = (229, 231, 228)
-PATCH = (235, 237, 234)
-BATTEN = (212, 216, 214)
-WINDOW = (171, 191, 207)
-WINDOW_EDGE = (238, 240, 237)
-RED = (200, 38, 30)
-BLUE = (30, 80, 170)
-PLATE = (64, 68, 74)
-EYE = (150, 156, 160)
-BOLD = '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'
-ITALIC = '/usr/share/fonts/truetype/liberation/LiberationSans-BoldItalic.ttf'
-
 
 def mix(a, b, t):
     return tuple(int(round(x + (y - x) * t)) for x, y in zip(a, b))
+
+
+# 版画の色（サイトの配色と同じ: 白 #fbf8ef, 墨 #15171b, 藍 #1d3f75, 薄藍 #a9bfd8）
+WHITE, SUMI, AI, AI_PALE = (251, 248, 239), (21, 23, 27), (29, 63, 117), (169, 191, 216)
+# NUM = 帆番号と国の文字, CLASS = 級章, GHOST = 反対の面の文字の濃さ, RIM = 窓の縁の幅の倍率, EDGE = 帆の縁取りの色（None = 縁取らない）
+PALETTES = {
+    'live': dict(SAIL=(245, 245, 241), SEAM=(224, 226, 223), TAPE=(251, 251, 249), TAPE_EDGE=(229, 231, 228), PATCH=(235, 237, 234),
+                 BATTEN=(212, 216, 214), WINDOW=(171, 191, 207), WINDOW_EDGE=(238, 240, 237), NUM=(200, 38, 30), CLASS=(30, 80, 170),
+                 PLATE=(64, 68, 74), EYE=(150, 156, 160), GHOST=0.20, RIM=1.0, EDGE=None),
+    'print': dict(SAIL=WHITE, SEAM=mix(WHITE, SUMI, 0.22), TAPE=WHITE, TAPE_EDGE=WHITE, PATCH=WHITE,
+                  BATTEN=mix(WHITE, AI, 0.55), WINDOW=AI_PALE, WINDOW_EDGE=SUMI, NUM=SUMI, CLASS=AI,
+                  PLATE=SUMI, EYE=SUMI, GHOST=0.0, RIM=0.45, EDGE=SUMI),
+}
+EDGE_W = 0.08   # 縁取りの線の幅（m）。線は帆の縁の上に引くので、帆の内側に見えるのは半分の 4cm
+
+
+def use(style):
+    """これから描く絵の色を選ぶ（'live' / 'print'）"""
+    globals().update(PALETTES[style])
+
+
+use('live')
+BOLD = '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'
+ITALIC = '/usr/share/fonts/truetype/liberation/LiberationSans-BoldItalic.ttf'
 
 
 class Sheet:
@@ -110,7 +121,7 @@ def fan(sheet, corner, a, b, r, n_ray=5):
 def window(sheet, quad, r=0.035):
     sheet.poly(quad, WINDOW_EDGE)
     c = np.mean(np.asarray(quad, float), axis=0)
-    inner = [tuple(np.asarray(p) + unit(c - np.asarray(p)) * r) for p in quad]
+    inner = [tuple(np.asarray(p) + unit(c - np.asarray(p)) * r * RIM) for p in quad]
     sheet.poly(inner, WINDOW)
     # 窓に映る空（斜めの薄い帯）
     a, b, cc, dd = [np.asarray(p, float) for p in inner]
@@ -122,8 +133,9 @@ def window(sheet, quad, r=0.035):
 # ---------------------------------------------------------------------
 # メインセール
 # ---------------------------------------------------------------------
-def main_sheet(side):
+def main_sheet(side, style='live'):
     """side: 's' = 右舷から見る面, 'p' = 左舷から見る面"""
+    use(style)
     sh = Sheet(L.MAIN_TEX, 1024, 2048)
     leech = np.array([L.main_flat(1.0, v) for v in np.linspace(0, 1, 400)])
     foot = np.array([L.main_flat(u, 0.0) for u in np.linspace(0, 1, 40)])
@@ -159,6 +171,11 @@ def main_sheet(side):
     sh.line([tuple(p - np.array([0.032, 0.0])) for p in leech], TAPE_EDGE, 0.005)
     sh.line([tuple(p) for p in foot], TAPE, 0.07)
     sh.line([tuple(p + np.array([0.0, 0.037])) for p in foot], TAPE_EDGE, 0.005)
+    # 版画: 帆の縁（ラフ・リーチ・フット・頭）を墨で縁取る
+    if EDGE:
+        for edge in ([L.main_flat(0.0, v) for v in np.linspace(0, 1, 60)], [tuple(p) for p in leech], [tuple(p) for p in foot],
+                     [L.main_flat(u, 1.0) for u in np.linspace(0, 1, 6)]):
+            sh.line(edge, EDGE, EDGE_W)
     # ヘッドボードと鳩目
     sh.poly([(0.0, L.LUFF + 0.02), (0.15, L.LUFF + 0.02), (0.15, L.LUFF - 0.05), (0.03, L.LUFF - 0.17), (0.0, L.LUFF - 0.17)], PLATE)
     for c in ((0.045, 0.045), (clew[0] - 0.06, clew[1] + 0.045), (0.045, 0.19)):
@@ -170,23 +187,26 @@ def main_sheet(side):
         return k * L.main_width(v) + 0.06
 
     marks = [   # (文字, 書体, 大文字の高さ, 右舷の高さ, 左舷の高さ, 色, 字間)
-        ('141', BOLD, 0.150, 5.210, 5.010, RED, 0.012),
-        ('470', ITALIC, 0.300, 4.560, 4.150, BLUE, 0.010),
-        ('JPN', BOLD, 0.300, 3.500, 2.570, RED, 0.035),
-        ('4463', BOLD, 0.300, 3.110, 2.180, RED, 0.035),
+        ('141', BOLD, 0.150, 5.210, 5.010, NUM, 0.012),
+        ('470', ITALIC, 0.300, 4.560, 4.150, CLASS, 0.010),
+        ('JPN', BOLD, 0.300, 3.500, 2.570, NUM, 0.035),
+        ('4463', BOLD, 0.300, 3.110, 2.180, NUM, 0.035),
     ]
     for s, font, cap, ys, yp, col, sp in marks:
         for which, y in (('s', ys), ('p', yp)):
             own = which == side
+            if not own and GHOST <= 0:
+                continue
             # 絵の横方向はラフ→リーチ。左舷から見るとそのまま、右舷から見ると裏返しになるので、右舷の文字は裏返して描く
-            sh.text(s, font, cap, (centre_x(y), y), col, mirror=(which == 's'), strength=1.0 if own else 0.20, spacing=sp)
+            sh.text(s, font, cap, (centre_x(y), y), col, mirror=(which == 's'), strength=1.0 if own else GHOST, spacing=sp)
     return sh
 
 
 # ---------------------------------------------------------------------
 # ジブ
 # ---------------------------------------------------------------------
-def jib_sheet():
+def jib_sheet(style='live'):
+    use(style)
     sh = Sheet(L.JIB_TEX, 512, 1024)
     leech = np.array([L.jib_flat(1.0, v) for v in np.linspace(0, 1, 200)])
     foot = np.array([L.jib_flat(u, 0.0) for u in np.linspace(0, 1, 40)])
@@ -211,6 +231,10 @@ def jib_sheet():
     sh.line([tuple(p + n * 0.027) for p in leech], TAPE_EDGE, 0.005)
     sh.line([tuple(p) for p in foot], TAPE, 0.06)
     sh.line([tuple(p + fn * 0.032) for p in foot], TAPE_EDGE, 0.005)
+    if EDGE:
+        for edge in ([L.jib_flat(0.0, v) for v in np.linspace(0, 1, 40)], [tuple(p) for p in leech], [tuple(p) for p in foot],
+                     [L.jib_flat(u, 1.0) for u in np.linspace(0, 1, 4)]):
+            sh.line(edge, EDGE, EDGE_W)
     for c in ((0.04, 0.05), tuple(clew - f * 0.05 + fn * 0.035), (0.03, L.JIB_LUFF - 0.05)):
         sh.dot(c, 0.020, EYE); sh.dot(c, 0.009, SAIL)
     return sh
@@ -218,10 +242,12 @@ def jib_sheet():
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for side in ('s', 'p'):
-        p = os.path.join(OUT, 'dinghy470-main-%s.png' % side)
-        main_sheet(side).save(p)
+    # 版画の色は色数が少ないので、少ない色数で足りる（ファイルが小さくなる）
+    for style, tail, n_main, n_jib in (('live', '', 128, 64), ('print', '-print', 48, 32)):
+        for side in ('s', 'p'):
+            p = os.path.join(OUT, 'dinghy470-main-%s%s.png' % (side, tail))
+            main_sheet(side, style).save(p, colors=n_main)
+            print(os.path.normpath(p), os.path.getsize(p))
+        p = os.path.join(OUT, 'dinghy470-jib%s.png' % tail)
+        jib_sheet(style).save(p, colors=n_jib)
         print(os.path.normpath(p), os.path.getsize(p))
-    p = os.path.join(OUT, 'dinghy470-jib.png')
-    jib_sheet().save(p, colors=64)
-    print(os.path.normpath(p), os.path.getsize(p))
