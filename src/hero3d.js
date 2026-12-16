@@ -677,8 +677,8 @@ export function initHero3D(canvas, { onReady } = {}) {
     spray.geometry.attributes.position.needsUpdate = true;
 
     // 大波は艇の後ろ右手、富士山は波の谷間の向こう
-    greatWave.position.copy(bd).multiplyScalar(narrow ? -40 : -30).addScaledVector(br, narrow ? -2 : -0.5);
-    greatWave.scale.setScalar(narrow ? 1.0 : 1.08);
+    greatWave.position.copy(bd).multiplyScalar(narrow ? -34 : -30).addScaledVector(br, narrow ? 7 : -0.5);
+    greatWave.scale.setScalar(narrow ? 0.85 : 1.08);
     greatWave.position.y = 6.4 * greatWave.scale.y - 0.9;
     fuji.position.copy(bd).multiplyScalar(-190).addScaledVector(br, narrow ? -18 : -40);
     fuji.position.y = 2;
@@ -700,16 +700,16 @@ export function initHero3D(canvas, { onReady } = {}) {
     const s = state.scroll;
     const e = s * s * (3 - 2 * s);
     const ang = BASE + Math.sin(time * 0.08) * 0.1 + state.mx * 0.18 + e * 1.8;
-    const dist = MathUtils.lerp(narrow ? 21 : 16, narrow ? 10 : 7.5, e);
+    const dist = MathUtils.lerp(narrow ? 20 : 16, narrow ? 10 : 7.5, e);
     const ang2 = ang - (1 - ie) * 0.9;
     const dist2 = dist * (1 + (1 - ie) * 1.4);
     const cx = Math.sin(ang2) * dist2, cz = Math.cos(ang2) * dist2;
     // 波の下にカメラが潜らないよう、その場所の波の高さより必ず上に置く
     camFloor = MathUtils.lerp(camFloor, waveHeight(cx + bx, cz + bz, time) + 1.5, 0.12);
-    const cy = MathUtils.lerp(1.5 + (narrow ? 0.8 : 0), 1.7, e) - state.my * (1 - e);
+    const cy = MathUtils.lerp(1.5 + (narrow ? 2.6 : 0), 1.7, e) - state.my * (1 - e);
     camera.position.set(cx, Math.max(cy, camFloor) + (1 - ie) * 22, cz);
     const right = tmp.set(Math.cos(ang2), 0, -Math.sin(ang2));
-    look.set(0, MathUtils.lerp(narrow ? 6.4 : 4.0, 2.3, e), 0).addScaledVector(right, MathUtils.lerp(narrow ? 0 : -4.6 * Math.min(camera.aspect / 1.6, 1.2), 0, e));
+    look.set(0, MathUtils.lerp(narrow ? 7.0 : 4.0, 2.3, e), 0).addScaledVector(right, MathUtils.lerp(narrow ? 0 : -4.6 * Math.min(camera.aspect / 1.6, 1.2), 0, e));
     camera.lookAt(look);
     // 大波はいつもカメラの方を向く（どこから見ても原画の形のまま）
     greatWave.rotation.y = Math.atan2(camera.position.x - greatWave.position.x, camera.position.z - greatWave.position.z);
