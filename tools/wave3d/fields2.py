@@ -120,22 +120,41 @@ EFo=ray_lower(EFo,L_RAY_F)
 EFu=np.minimum(ray_upper(EFu,L_RAY_F),EFo)
 EW=ray_lower(np.minimum(EW,np.where(foam,EFo-0.12,np.inf)).astype(np.float32),L_RAY_W)
 print('ray %.1fs'%(time.time()-T0))
-# ---------------- back of the wall: a rounded dome that hangs from the outline
-# A plain distance field has a crease wherever the nearest point of the outline jumps (behind every inward corner of the ragged
-# outline, and between the crest and the right edge). The dome built on it would be ridged, which bends the bands of the back
-# and cuts its dots. So the distances are rounded first: blurred with a radius that grows with the distance (0.3 of it), which
-# leaves them exact at the outline itself.
-def rounded_dist(src,k=0.3,sig=(0,6,12,24,48,96,192),PADB=600):
+# ---------------- back of the wall: a thin lip along the true outline, and inside it a rounded dome
+# The outline of the print is ragged (teeth and notches of 3 to 15 px, and the pixel staircase). A back that is steep right
+# at the outline carries every tooth far into the depth as a flute, and flutes cut the dots and bend the bands of the back.
+# So the back is built from two parts:
+#   F : a lip that follows the true outline, a wedge that reaches its full thickness T_F within A_F px;
+#   D : a dome that starts on a SMOOTH line about 8 px inside the outline (the ragged teeth lie outside that line) and rises
+#       from it with a continuous slope: flat at the start, then almost a quarter circle.
+# Everything ragged stays inside the lip, which is only T_F deep.
+mp=np.pad(wall,((0,300),(0,0)),mode='edge')                         # the base is not an edge
+d_e=np.maximum(cv2.GaussianBlur(np.where(wall,ndi.distance_transform_edt(mp)[:h]-0.5,0.5-ndi.distance_transform_edt(~mp)[:h]).astype(np.float32),(0,0),1.0),0)   # px inside the true edge of the wall
+T_F=0.09; A_F=6.0; A_IN=8.2; S0=5.0; R_SKY=170.0; R_FOAM=110.0; Q_E=0.10
+def smooth_dist(src,k=0.3,sig=(S0,8,12,24,48,96,192),PADB=600):
+    # distance to `src`, blurred with a radius of at least S0 px that grows with the distance (k of it): smooth right from the
+    # outline on, and without the creases a plain distance has where the nearest point of the outline jumps
     d=ndi.distance_transform_edt(~np.pad(src,PADB)).astype(np.float32)        # continued beyond the canvas: no border for the blur to bend at
-    st=np.stack([d]+[cv2.GaussianBlur(d,(0,0),s_) for s_ in sig[1:]])[:,PADB:-PADB,PADB:-PADB]
-    lv=np.interp(k*st[0],sig,np.arange(len(sig))); i0=np.clip(np.floor(lv).astype(int),0,len(sig)-2); fr=(lv-i0).astype(np.float32)
+    st=np.stack([cv2.GaussianBlur(d,(0,0),s_) for s_ in sig])[:,PADB:-PADB,PADB:-PADB]
+    lv=np.interp(np.maximum(k*d[PADB:-PADB,PADB:-PADB],sig[0]),sig,np.arange(len(sig))); i0=np.clip(np.floor(lv).astype(int),0,len(sig)-2); fr=(lv-i0).astype(np.float32)
     return np.take_along_axis(st,i0[None],0)[0]*(1-fr)+np.take_along_axis(st,(i0+1)[None],0)[0]*fr
-d_sil_r=rounded_dist(fold|rw); d_close_r=np.where(wall,rounded_dist(S&~wall),0).astype(np.float32)
-print('back %.1fs  rounded distances differ from the plain ones by max %.1f / %.1f px inside the wall'%(time.time()-T0,float(np.abs(d_sil_r-d_sil)[wall].max()),float(np.abs(d_close_r-d_close)[wall].max())))
+sky=wall&~ndi.binary_erosion(wall,border_value=1)&ndi.binary_dilation(~S)     # the wall's outline against the sky (crest, left end, right edge)
+w1=smooth_dist(sky)-A_IN; w2=smooth_dist(S&~wall)-A_IN                # px inside the smooth start line (negative outside it): toward the sky outline / toward the foam that has no wall behind it
+u1=np.maximum(w1,0); u2=np.maximum(w2,0)
+def dome(s):                         # 0 at the start line with zero slope, then close to a quarter circle, 1 from s = 1 on
+    s=np.clip(s,0,1); return (1-(1-s)**3)*sstep(0,Q_E,s)
+Qd=np.where(wall,dome(u1/R_SKY)*dome(u2/R_FOAM),0).astype(np.float32)
 Bk=1.4+2.8*np.clip(yy/1208.0,0,1)**0.8
-close=rim(d_close_r,110.0)*np.where(wall,1,0)+np.where(wall,0,1)
-zB=-Bk*rim(d_sil_r,170.0)*close
+D=Bk*Qd
+F=T_F*par(d_e,A_F)
+gate=sstep(2.0,7.0,d_e)              # the dome never reaches the true edge, also where a slit of the outline cuts into it
+zB=-(F+gate*D)
 zB=np.minimum(zB,EW-0.03)
+Tsm=(T_F+D).astype(np.float32)       # the smooth part of the back's depth (for the pattern of the back)
+uin=np.where(wall,np.minimum(w1,w2),-A_IN).astype(np.float32)        # px inside the dome's start line, negative on the lip (for the pattern of the back)
+print('back %.1fs  dome starts %.1f px inside a straight edge; where the dome has started the gate is below 1 on %d px (max dome depth lost there %.3f)'%(time.time()-T0,A_IN,int(((gate<0.999)&(D>1e-4)&wall).sum()),float(((1-gate)*D)[wall].max())))
+np.save(OUT+'Qd.npy',Qd); np.save(OUT+'Tsm.npy',Tsm); np.save(OUT+'uin.npy',uin); np.save(OUT+'d_e.npy',d_e.astype(np.float32))
+json.dump({'T_F':T_F,'A_F':A_F,'A_IN':A_IN},open(OUT+'back.json','w'))
 for nm,a in (('zB',zB),('EW',EW),('AF',AF),('tF',tF),('EFo',EFo),('EFu',EFu)): np.save(OUT+nm+'.npy',a.astype(np.float32))
 np.save(OUT+'d_sil.npy',d_sil); np.save(OUT+'d_fold.npy',d_fold); np.save(OUT+'d_fin.npy',d_fin); np.save(OUT+'d_close.npy',d_close)
 json.dump({'canon':list(CAN)},open(OUT+'canon.json','w'))

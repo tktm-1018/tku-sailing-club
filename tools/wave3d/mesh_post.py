@@ -124,22 +124,43 @@ meta['parts']['foam']={'nv':len(VF),'nt':len(TFc),'xy':push(np.round(VF*8).astyp
 cap(VF,TFc,zo[idF],zu[idF])
 # ---- water wall
 idW,TWc=compact(orient(TW)); VW=V[idW]
-dfold=np.load(OUT+'d_fold.npy')
-# The pattern of the back follows the distance from the crest line. A plain distance field has sharp elbows where the nearest
-# point of the crest line jumps (for example between the crest and the left edge), so it is rounded with a blur whose radius
-# grows with the distance (a quarter of it): next to the crest nothing changes, far from it the bands turn in wide curves.
-sig=[0,6,12,24,48,96,192]; PADB=600
-dpad=ndi.distance_transform_edt(~np.pad(np.load(OUT+'fold.npy'),PADB)).astype(np.float32)   # the same distance, continued beyond the canvas so the blur has no border to bend at
-stack=np.stack([dpad]+[cv2.GaussianBlur(dpad,(0,0),s_) for s_ in sig[1:]])[:,PADB:-PADB,PADB:-PADB]
-assert np.abs(stack[0]-dfold).max()<1e-3
-lv=np.interp(0.25*dfold,sig,np.arange(len(sig))); i0=np.clip(np.floor(lv).astype(int),0,len(sig)-2); fr=(lv-i0).astype(np.float32)
-dsm=np.take_along_axis(stack,i0[None],0)[0]*(1-fr)+np.take_along_axis(stack,(i0+1)[None],0)[0]*fr
-del stack,dpad
-np.save(OUT+'d_fold_round.npy',dsm.astype(np.float32))
-print('crest distance rounded: changed by max %.1f px, mean %.2f px inside the wall'%(float(np.abs(dsm-dfold)[wall].max()),float(np.abs(dsm-dfold)[wall].mean())))
-sback=np.sqrt(samp(dsm,VW)**2+(0.5*zb[idW]/ZS*PPU)**2)      # distance from the crest line measured over the back (depth counts half), for its pattern
+# The pattern of the back follows the distance from the crest line (the top outline of the wave). Down the rounded left
+# shoulder the crest counts as further and further away (0.6 px per px of the way down), so the bands run out into the left
+# end of the wave in wide curves, as they do into its right edge. The foam that caps the crest ends at the top of the
+# shoulder (the shader thins it out over the last stretch before 'xs'): the left end below it is not a crest, it is where
+# the picture cuts the wave off.
+fold=np.load(OUT+'fold.npy'); tj=json.load(open(OUT+'tex.json')); bk=json.load(open(OUT+'back.json'))
+xs0,ys0,AX,BY=tj['shoulder']; XS=2*xs0+8; YS=2*ys0-34; AXc=2*AX; BYc=2*BY       # the shoulder is a quarter ellipse: top (XS, YS), centre (XS, YS+BYc)
+PADB=600; PEN=0.6; BIN=16.0
+yy,xx=np.mgrid[0:H,0:W]
+ph=np.linspace(0,np.pi/2,2001); arc_t=np.concatenate([[0],np.cumsum(np.hypot(AXc*np.cos(ph[1:]),BYc*np.sin(ph[1:]))*np.diff(ph))])
+left=fold&(xx<XS)
+phi=np.clip(np.arctan2((XS-xx)/AXc,np.maximum(YS+BYc-yy,1e-9)/BYc),0,np.pi/2)
+arc=np.where(yy>YS+BYc,arc_t[-1]+(yy-(YS+BYc)),np.interp(phi,ph,arc_t))           # way down the shoulder and the left end (px)
+dp=ndi.distance_transform_edt(~np.pad(fold&(xx>=XS),PADB)).astype(np.float32)   # continued beyond the canvas so the blur below has no border to bend at
+kb=np.floor(arc/BIN).astype(int)
+for k in np.unique(kb[left]):
+    dp=np.minimum(dp,ndi.distance_transform_edt(~np.pad(left&(kb==k),PADB)).astype(np.float32)+PEN*(k+0.5)*BIN)
+# A plain distance field has sharp elbows where the nearest point of the crest line jumps, so it is rounded with a blur whose
+# radius grows with the distance (a quarter of it): next to the crest nothing changes, far from it the bands turn in wide curves.
+sig=[0,6,12,24,48,96,192]
+stack=np.stack([dp]+[cv2.GaussianBlur(dp,(0,0),s_) for s_ in sig[1:]])[:,PADB:-PADB,PADB:-PADB]
+lv=np.interp(0.25*stack[0],sig,np.arange(len(sig))); i0=np.clip(np.floor(lv).astype(int),0,len(sig)-2); fr=(lv-i0).astype(np.float32)
+dsm=(np.take_along_axis(stack,i0[None],0)[0]*(1-fr)+np.take_along_axis(stack,(i0+1)[None],0)[0]*fr).astype(np.float32)
+dpl=stack[0].copy(); del stack,dp
+np.save(OUT+'d_fold_round.npy',dsm)
+print('crest distance for the pattern: rounded by max %.1f px, mean %.2f px inside the wall'%(float(np.abs(dsm-dpl)[wall].max()),float(np.abs(dsm-dpl)[wall].mean())))
+Tsm=np.load(OUT+'Tsm.npy'); uin=np.load(OUT+'uin.npy')
+sback=np.sqrt(samp(dsm,VW)**2+(0.5*samp(Tsm,VW)*PPU)**2)      # distance from the crest line measured over the back (depth counts half); the smooth dome only, not the ragged lip
+# A small map for the pattern of the back, 1/8 of the canvas: R = px inside the dome's start line (-8..32, negative on the lip),
+# G = distance from the crest line (0..255 px). The shader reads it at its own place (bands stop at the lip) and at the centre
+# of every dot (a dot is drawn only if all of it lies on the dome, clear of the lip and of the foam cap).
+BS=8; bw,bh=W//BS,H//BS
+ur=cv2.GaussianBlur(uin,(0,0),2.0)[BS//2::BS,BS//2::BS][:bh,:bw]; dr=cv2.GaussianBlur(dsm,(0,0),2.0)[BS//2::BS,BS//2::BS][:bh,:bw]
+bmap=np.stack([np.clip(np.round((ur+8)/40*255),0,255),np.clip(np.round(dr),0,255)],-1).astype(np.uint8)[::-1]      # bottom row first (texture v = 0 at the bottom)
 meta['parts']['wall']={'nv':len(VW),'nt':len(TWc),'xy':push(np.round(VW*8).astype(np.uint16)),'zf':push(zf[idW]),'zb':push(zb[idW]),
   's':push(np.clip(np.round(sback*16),0,65535).astype(np.uint16)),'idx':push(TWc.astype(np.uint16))}
+meta['back']={'w':bw,'h':bh,'map':push(np.ascontiguousarray(bmap)),'uMin':-8,'uRange':40,'lip':bk['T_F'],'xs':int(XS)}
 cap(VW,TWc,zf[idW],zb[idW])
 cp=np.vstack(caps_p); ci=np.concatenate(caps_i)
 meta['parts']['caps']={'nv':len(cp),'pos':push(cp),'idx':push(ci.astype(np.uint16))}

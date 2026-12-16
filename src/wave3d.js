@@ -9,7 +9,7 @@
 // 決まった視点の高さを原画の下端（＝波の足元、海面）に合わせると、足元へ向かう視線がすべて水平になり、立体の底が水平な平面になる。
 import {
   Group, Mesh, ShaderMaterial, BufferGeometry, BufferAttribute, TextureLoader, SRGBColorSpace, DoubleSide,
-  LinearFilter, LinearMipmapLinearFilter, NearestFilter, Vector3, Sphere,
+  LinearFilter, LinearMipmapLinearFilter, NearestFilter, Vector3, Sphere, DataTexture, RGFormat, UnsignedByteType,
 } from 'three';
 
 const CX = 1152, PAL = { line: '#172440', navy: '#1e3a64', mid: '#2f6596', pale: '#a9c6d3', cream: '#f6f1e0' };
@@ -34,8 +34,11 @@ export async function makeGreatWave3D({ modelUrl, base = document.baseURI, canon
     return t;
   };
   const tFoam = load('media/ukiyoe/wave-foam.png'), tWater = load('media/ukiyoe/wave-water.png');
+  // 背中の模様用の小さな地図（原画の1/8）: R = 丸みの始まりの線から内側へ何px入ったか（縁の上では負）、G = 波の峰からの距離
+  const BK = meta.back, tBack = new DataTexture(arr(Uint8Array, BK.map), BK.w, BK.h, RGFormat, UnsignedByteType);
+  tBack.magFilter = tBack.minFilter = LinearFilter; tBack.generateMipmaps = false; tBack.needsUpdate = true;
   const uniforms = {
-    tFoam: { value: tFoam }, tWater: { value: tWater },
+    tFoam: { value: tFoam }, tWater: { value: tWater }, tBack: { value: tBack },
     uTime: { value: 0 }, uMove: { value: 1 }, uGrain: { value: 1 }, uIdent: { value: 1 },
     uCanon: { value: new Vector3(...(canon || meta.canon || [0, 0, 46])) },      // 省略時は、形を作ったときの視点
   };
@@ -92,7 +95,7 @@ export async function makeGreatWave3D({ modelUrl, base = document.baseURI, canon
       gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
     }`;
   const FRAG_HEAD = `
-    uniform sampler2D tFoam, tWater;
+    uniform sampler2D tFoam, tWater, tBack;
     uniform float uTime, uMove, uGrain, uIdent;
     uniform vec3 uCanon;
     varying vec3 vTk;
@@ -159,23 +162,45 @@ export async function makeGreatWave3D({ modelUrl, base = document.baseURI, canon
     float s = vS, x = t.x - 0.35 * t.y;
     float aa = max(fwidth(s), 0.75);
     vec3 col = lin(NAVY);
+    // 輪郭に沿う薄い縁（原画のギザギザをそのまま受ける所）は模様なしの藍。帯・筋・粒は、その内側のなめらかな丸みの上だけに描く
+    float uu = texture2D(tBack, vUv).r * ${BK.uRange}.0 + (${BK.uMin}.0), au = clamp(fwidth(uu), 0.5, 2.0);
+    float onDome = smoothstep(1.0 - au, 1.0 + au, uu);
     float p = s / 150.0 + 0.22 * sin(x * 0.0042 + 1.0), f = fract(p), k = floor(p);
     float wd = 0.15 * (0.55 + 0.45 * sin(x * 0.0061 + k * 2.1)) * smoothstep(0.2, 0.7, p);
-    col = mix(col, lin(MID), 1.0 - smoothstep(wd - aa / 150.0, wd + aa / 150.0, abs(f - 0.5)));
-    col = mix(col, lin(PALE), (1.0 - smoothstep(0.012, 0.012 + aa / 150.0, abs(f - 0.9))) * step(0.5, sin(x * 0.0033 + k * 1.3) + 0.6));
-    // 白い粒: 立体の中に小さな球を散らしておき、背中の面と交わった所だけが粒になる。面がどちらを向いていても丸く、引き伸ばされない
+    col = mix(col, lin(MID), (1.0 - smoothstep(wd - aa / 150.0, wd + aa / 150.0, abs(f - 0.5))) * onDome);
+    col = mix(col, lin(PALE), (1.0 - smoothstep(0.012, 0.012 + aa / 150.0, abs(f - 0.9))) * step(0.5, sin(x * 0.0033 + k * 1.3) + 0.6) * onDome);
+    // 白い粒: 立体の中に小さな球を散らしておき、背中の面がそれを切った所が粒になる。面がどちらを向いていても丸く、引き伸ばされない
     vec3 q = vPs; q.xz = mat2(0.8, 0.6, -0.6, 0.8) * q.xz; q.yz = mat2(0.8, -0.6, 0.6, 0.8) * q.yz; q /= 0.62;   // 升目を傾けて、粒の並びが面に揃わないようにする
     vec3 ci = floor(q), cf = fract(q);
     float h1 = grain(ci.xy + 31.7 * ci.z), h2 = grain(ci.yz + 17.3 * ci.x + 4.1), h3 = grain(ci.zx + 9.1 * ci.y + 8.3), h4 = grain(ci.xy * 1.7 + 5.9 * ci.z + 2.2);
-    float dd = length((cf - (0.3 + 0.4 * vec3(h2, h3, h4))) * 0.62) * ${PPU};   // 球の中心からの距離（原画の画素の単位）
-    float rr = 5.0 + 5.0 * h1, ad = clamp(fwidth(dd), 0.75, 2.0);
-    col = mix(col, lin(CREAM), (1.0 - smoothstep(rr - ad, rr + ad, dd)) * step(0.2, fract(h1 * 7.31 + h3)) * step(170.0, s));
+    vec3 c0 = 0.3 + 0.4 * vec3(h2, h3, h4), dq = (cf - c0) * 0.62;         // 球の中心（升目の中）と、中心からこの点まで
+    float rr = 5.0 + 5.0 * h1, ru = rr / ${PPU};                            // 球の半径（原画の画素／立体の単位）
+    // 粒を描くかどうかは球ごとに決める（1つの粒が途中で切れない）: 球の中心が原画のどこに当たるかを求め、地図をそこで読む。
+    // 粒の全体が丸みの上にあるもの、つまり縁からも、峰にかぶさる泡からも、足元からも球の半径より離れているものだけを描く
+    vec3 cm = (ci + c0) * 0.62; cm.yz = mat2(0.8, 0.6, -0.6, 0.8) * cm.yz; cm.xz = mat2(0.8, -0.6, 0.6, 0.8) * cm.xz;   // 升目の傾きを戻す
+    vec2 pc = uCanon.xy + (cm.xy - uCanon.xy) * (uCanon.z / (uCanon.z - cm.z));
+    vec2 bc = texture2D(tBack, vec2((pc.x * ${PPU} + ${CX}.0) / ${W}.0, 1.0 - (${BASEY}.0 - pc.y * ${PPU}) / ${H}.0)).rg;
+    float keep = step(0.2, fract(h1 * 7.31 + h3))
+      * step(ru + 0.02, length(vec2((bc.r * ${BK.uRange}.0 + (${BK.uMin}.0)) / ${PPU}, -cm.z - ${BK.lip.toFixed(4)})))
+      * step(170.0 + rr, length(vec2(bc.g * 255.0, -0.5 * cm.z * ${PPU})))
+      * step(ru + 0.02, cm.y);
+    // 粒の形: いま描いている三角形の平面が球を切る円。球をかすめるだけの浅い切り口は小さな円になり、1.6px ぶん縮めてあるので
+    // 点のようなかけらは残らず消える。縁のぼかし幅は原画の線と同じ（拡大しても粒だけがにじんだり、逆に硬くなったりしない）
+    vec3 nq = cross(dFdx(q), dFdy(q));
+    float nl = length(nq), hh = nl > 1e-12 ? dot(dq, nq) / nl : 0.0;
+    float rho = sqrt(max(dot(dq, dq) - hh * hh, 0.0)) * ${PPU};
+    float rc = sqrt(max(rr * rr - hh * hh * ${(PPU * PPU).toFixed(3)}, 0.0)) - 1.6;
+    float ad = clamp(0.7 * max(length(dFdx(vPs)), length(dFdy(vPs))) * ${PPU}, 0.75, 2.0);
+    col = mix(col, lin(CREAM), (1.0 - smoothstep(rc - ad, rc + ad, rho)) * step(1.2, rc) * keep * onDome);
     // 峰にかぶさる泡: 下の縁が丸い爪の並びになった白い帯。縁の内側に水色の影が点々と入り、外側を墨の線が縁取る
     float u = fract(x * 0.0086 + 0.27 * sin(x * 0.0071)), claw = pow(sin(3.14159 * pow(u, 0.55)), 1.3);   // 片側へなびく爪の形
-    float edge = 60.0 + 44.0 * claw + 6.0 * sin(x * 0.09);
-    col = mix(col, lin(LINE), 1.0 - smoothstep(edge + 4.0 - aa, edge + 4.0 + aa, s));
-    col = mix(col, lin(CREAM), 1.0 - smoothstep(edge - aa, edge + aa, s));
-    float sh = (1.0 - smoothstep(8.0 - aa, 8.0 + aa, abs(s - edge + 21.0))) * step(0.15, sin(x * 0.0135 + 0.6) + 0.45 * sin(x * 0.041));
+    // 泡は峰の左端（左肩のいちばん上）へ向かって細くなり、そこで終わる。その下の左端は峰ではなく、原画が波を切っている所なので泡を回り込ませない
+    float capK = smoothstep(${BK.xs - 12}.0, ${BK.xs + 150}.0, t.x);
+    float edge = (60.0 + 44.0 * claw + 6.0 * sin(x * 0.09)) * capK;
+    float capOn = smoothstep(0.0, 0.06, capK);
+    col = mix(col, lin(LINE), (1.0 - smoothstep(edge + 4.0 - aa, edge + 4.0 + aa, s)) * capOn);
+    col = mix(col, lin(CREAM), (1.0 - smoothstep(edge - aa, edge + aa, s)) * capOn);
+    float sh = (1.0 - smoothstep(8.0 - aa, 8.0 + aa, abs(s - edge + 21.0))) * step(0.15, sin(x * 0.0135 + 0.6) + 0.45 * sin(x * 0.041)) * smoothstep(0.45, 0.7, capK);
     col = mix(col, lin(PALE), sh);
     float ag = max(fwidth(vGap), 0.004);
     col = mix(col, lin(LINE), 1.0 - smoothstep(0.075 - ag, 0.075 + ag, vGap));
@@ -218,7 +243,7 @@ export async function makeGreatWave3D({ modelUrl, base = document.baseURI, canon
   }
   g.userData = {
     uniforms, size: [W / PPU, BASEY / PPU], meta,
-    textures: [tFoam, tWater],
+    textures: [tFoam, tWater, tBack],
     // 確認用: 補間なし・粒なし・動きなしにして、原画の画素と1対1で比べられるようにする
     exact(on) {
       for (const t of [tFoam, tWater]) { t.magFilter = on ? NearestFilter : LinearFilter; t.minFilter = on ? NearestFilter : LinearMipmapLinearFilter; t.needsUpdate = true; }

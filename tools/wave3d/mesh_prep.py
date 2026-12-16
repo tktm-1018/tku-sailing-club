@@ -142,8 +142,27 @@ def layer_points(mask,flag,aligned,rings,dens):
 ones=np.ones(foam.shape,bool)
 layer_points(foam,1,[R0,2.5,6.0],[(12,15),(24,24)],[(34,ones,34)])      # the first ring lies just inside the true edge: up to it each shell is closed
 vis=wall&~foam
-layer_points(wall,2,[R0,2.4,6.0,9.4,14.0,20.5,28.0,35.0,44.0,52.0,70.0,90.0,126.0,170.0],[],
+layer_points(wall,2,[R0,2.4,4.2,6.0],[],                              # the lip of the wall's back follows the true edge
              [(28,ndi.binary_dilation(vis,iterations=20),14),(44,ones,40)])
+# The dome of the wall's back starts on a smooth line inside the lip (fields2). Its rings are lines of equal height of the dome,
+# close together where it rises steeply, so the triangles follow its roundness instead of the ragged outline.
+from skimage import measure
+Qd=np.load(OUT+'Qd.npy'); R_SKY=170.0; Q_E=0.10
+def dome(s_):
+    t_=min(max(s_/Q_E,0.0),1.0); return (1-(1-s_)**3)*t_*t_*(3-2*t_)
+SL=[0.004,0.012,0.024,0.04,0.058,0.08,0.105,0.135,0.17,0.215,0.27,0.34,0.43,0.54,0.68,0.85]
+nring=0
+for i,s_ in enumerate(SL):
+    gap=R_SKY*((SL[i+1] if i+1<len(SL) else 1.0)-(SL[i-1] if i else 0.0))/2
+    step=float(np.clip(2.2*gap,6.0,30.0))
+    for c in measure.find_contours(Qd,dome(s_)):
+        c=c[:,::-1]+0.5                                                     # (row, col) of pixel centres -> texture (x, y)
+        seg=np.hypot(*np.diff(c,axis=0).T); sl=np.concatenate([[0],np.cumsum(seg)]); L=sl[-1]
+        if L<step: continue
+        k=max(3,int(round(L/step))); t=(np.arange(k)+(0.5 if i%2 else 0.0))*L/k
+        q=np.stack([np.interp(t,sl,c[:,0]),np.interp(t,sl,c[:,1])],1)
+        q=q[q[:,1]<BASE-1]; free.append(q); nring+=len(q)
+print('  dome rings of the wall back:',len(SL),'levels,',nring,'points')
 free=np.round(np.vstack(free)*8)/8
 # thin out: one free point per 2.4 px cell, none right next to an outline point, none outside both regions
 q=np.floor(free/2.4).astype(np.int64); _,ui=np.unique(q[:,0]*100000+q[:,1],return_index=True); free=free[np.sort(ui)]
