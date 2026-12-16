@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>470級ヨット 3D確認用</title>
+  <meta name="claude:search" content="470級ヨットの立体モデルを回して見るための確認用ページ。ドラッグで回転し、ボタンで全体・左舷・右舷・船首・船尾・真上・船の中・シート・船底の視点へ移る。帆を外す、水面を出す、風を入れる、ブームと舵を動かす、ができる。和紙色の背景に、白い船体と帆、色つきのロープを描いた3Dモデルビューア。">
+  <style>
+    html, body { margin: 0; height: 100%; background: #f1ead8; font-family: "Noto Sans JP", system-ui, sans-serif; color: #15171b; overflow: hidden; }
+    canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+    .bar { position: fixed; left: 50%; bottom: 16px; translate: -50% 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center;
+      width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box;
+      background: #fbf8ef; border: 2px solid #15171b; box-shadow: 3px 3px 0 #15171b; padding: 8px 10px; font-size: 13px; }
+    button { font: inherit; font-weight: 700; padding: 6px 10px; min-height: 40px; border: 2px solid #15171b; background: #fff; color: #15171b; cursor: pointer; }
+    button:hover, button:focus-visible { background: #1d3f75; color: #fff; }
+    button.key { background: #15171b; color: #fbf8ef; }
+    button[aria-pressed="true"] { background: #1d3f75; color: #fff; }
+    label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-weight: 700; }
+    input[type=range] { width: 96px; accent-color: #1d3f75; }
+    .hint { position: fixed; top: 12px; left: 12px; right: 12px; text-align: center; font-size: 13px; opacity: .75; margin: 0; }
+    .sep { flex-basis: 100%; height: 0; }
+    #msg { position: fixed; inset: 0; display: grid; place-items: center; font-weight: 700; pointer-events: none; }
+    #msg:empty { display: none; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <p class="hint">ドラッグで回転・ピンチ／ホイールで拡大・2本指（右ドラッグ）で移動。下からも見られます</p>
+  <div id="msg" role="status">読み込み中…</div>
+  <div class="bar">
+    <button id="home" class="key">全体</button>
+    <button id="port">左舷</button>
+    <button id="stbd">右舷</button>
+    <button id="bow">船首</button>
+    <button id="stern">船尾</button>
+    <button id="top">上から</button>
+    <button id="cockpit">船の中</button>
+    <button id="ropes">シート</button>
+    <button id="under">船底</button>
+    <span class="sep"></span>
+    <button id="sails" aria-pressed="false">帆を外す</button>
+    <button id="water" aria-pressed="false">水面</button>
+    <button id="wind" aria-pressed="false">風を入れる</button>
+    <label>ブーム <input id="boom" type="range" min="0" max="60" step="1" value="9"></label>
+    <label>舵 <input id="rudder" type="range" min="-35" max="35" step="1" value="0"></label>
+  </div>
+  <script type="module" src="js/boat-viewer.min.js"></script>
+</body>
+</html>

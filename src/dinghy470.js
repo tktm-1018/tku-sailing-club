@@ -1,0 +1,175 @@
+// 一から起こした470級ヨットの立体モデルを読み込み、動かせる部品にまとめる。
+// 形は tools/boat3d/build.py（Blender）、サイト用のデータへの詰め方は tools/boat3d/pack.mjs。
+// 座標: x = 船首へ, y = 上, z = 右舷へ（m）。原点は船尾の基準点の真下、基準線（船底のいちばん低い所の少し下）の高さ。
+// 材質は付けない（確認用ページとトップページで見た目が違うので、呼ぶ側が kind ごとに付ける）。
+import {
+  Group, Mesh, Vector3, Quaternion, Matrix3, BufferAttribute, CylinderGeometry, TextureLoader, SRGBColorSpace,
+} from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+
+// 帆の絵（モデルと同じフォルダに置く）。メインは表と裏で別の絵（番号がどちらからも正しく読める）
+export const DINGHY_TEXTURES = { sail_main_s: 'dinghy470-main-s.png', sail_main_p: 'dinghy470-main-p.png', sail_jib: 'dinghy470-jib.png' };
+
+// 読み込んだままの位置と法線は、部品ごとに縮尺の違う整数で入っている。艇の座標の小数に直して、部品の位置・縮尺は使わない形にする
+function bake(mesh) {
+  const g = mesh.geometry, p = g.attributes.position, n = g.attributes.normal, v = new Vector3();
+  const P = new Float32Array(p.count * 3), N = new Float32Array(p.count * 3), nm = new Matrix3().getNormalMatrix(mesh.matrixWorld);
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld).toArray(P, i * 3);
+    if (n) v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize().toArray(N, i * 3);
+  }
+  g.setAttribute('position', new BufferAttribute(P, 3));
+  if (n) g.setAttribute('normal', new BufferAttribute(N, 3));
+  g.computeBoundingBox(); g.computeBoundingSphere();
+  mesh.removeFromParent();
+  mesh.position.set(0, 0, 0); mesh.quaternion.identity(); mesh.scale.set(1, 1, 1); mesh.updateMatrix();
+}
+
+// 墨の輪郭線（裏返した一回り大きい殻）のための法線。角で殻が割れないよう、同じ位置にある頂点の法線を平均して 'onormal' に入れる
+export function outlineNormals(geometry) {
+  const p = geometry.attributes.position, n = geometry.attributes.normal, sum = new Map(), key = new Array(p.count);
+  for (let i = 0; i < p.count; i++) {
+    const k = `${Math.round(p.getX(i) * 2e4)},${Math.round(p.getY(i) * 2e4)},${Math.round(p.getZ(i) * 2e4)}`;   // 0.05mm 刻みで同じ位置とみなす
+    let a = sum.get(k);
+    if (!a) sum.set(k, a = [0, 0, 0]);
+    a[0] += n.getX(i); a[1] += n.getY(i); a[2] += n.getZ(i); key[i] = k;
+  }
+  const out = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const a = sum.get(key[i]), l = Math.hypot(a[0], a[1], a[2]);
+    if (l > 1e-6) out.set([a[0] / l, a[1] / l, a[2] / l], i * 3);
+    else out.set([n.getX(i), n.getY(i), n.getZ(i)], i * 3);
+  }
+  geometry.setAttribute('onormal', new BufferAttribute(out, 3));
+  return geometry;
+}
+
+// 軸のまわりに回す部品の入れ物。中の部品は艇の座標のまま（入れ物の位置のぶんだけ戻して入れる）
+function pivotOf(extras) {
+  const g = new Group();
+  g.position.fromArray(extras.pivot);
+  g.userData.axis = new Vector3().fromArray(extras.axis).normalize();
+  g.userData.hang = (o) => { o.position.copy(g.position).negate(); g.add(o); return o; };
+  g.userData.turn = (angle) => { g.quaternion.setFromAxisAngle(g.userData.axis, angle); };
+  return g;
+}
+
+/**
+ * @param {string} modelUrl  models/dinghy470.model.js の URL（GLB を base64 で1つ書き出す JS モジュール）
+ * @returns {Promise<object>} root（艇の全体）, meta, meshes（{ mesh, part, kind, slot }。kind = paint / metal / sail / mask）, pivots, textures(), setBoom/setRudder/setBoard, flutter
+ */
+export async function loadDinghy470(modelUrl) {
+  // モデルは JS モジュールとして読む（fetch や WebAssembly を使わないので、制限の厳しい表示環境でも読める）
+  const { default: b64 } = await import(/* @vite-ignore */ modelUrl);
+  const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const gltf = await new GLTFLoader().parseAsync(bin.buffer, '');
+  gltf.scene.updateMatrixWorld(true);
+
+  const parts = {};
+  for (const node of gltf.scene.children) {
+    const list = [];
+    node.traverse((o) => { if (o.isMesh) list.push(o); });
+    parts[node.name] = { list, extras: node.userData || {} };
+  }
+  for (const need of ['Boat', 'Boom', 'Main', 'Jib', 'Rudder', 'Centreboard', 'Mainsheet']) {
+    if (!parts[need] || !parts[need].list.length) throw new Error('dinghy470: 部品がありません: ' + need);
+  }
+  const kindOf = (m) => (m.material.name.startsWith('sail_') ? 'sail' : m.material.name === 'metal' ? 'metal' : m.material.name === 'mask' ? 'mask' : 'paint');
+  const meshes = [];
+  for (const [part, { list }] of Object.entries(parts)) {
+    for (const mesh of list) { bake(mesh); mesh.name = `${part}:${mesh.material.name}`; meshes.push({ mesh, part, kind: kindOf(mesh), slot: mesh.material.name }); }
+  }
+
+  const bx = parts.Boat.extras, meta = {
+    lee: bx.lee, length: bx.length, waterline: bx.waterline, boomAngle: bx.boomAngle,
+    mastFoot: new Vector3().fromArray(bx.mast, 0), mastUp: new Vector3().fromArray(bx.mast, 3),
+  };
+  const root = new Group();
+  root.name = 'Dinghy470';
+  parts.Boat.list.forEach((m) => root.add(m));
+  // 水よけの見えないふた（kind = 'mask'）: 海や水面の板を船の中に描かないための板。使う側で「色は描かず奥行きだけ書く」材質を付け、
+  // 艇のあと・海の前に描く（renderOrder）。使わないなら visible = false にする
+  if (parts.Mask) parts.Mask.list.forEach((m) => root.add(m));
+  const pivots = {
+    boom: pivotOf(parts.Boom.extras), jib: pivotOf(parts.Jib.extras), rudder: pivotOf(parts.Rudder.extras), board: pivotOf(parts.Centreboard.extras),
+  };
+  parts.Boom.list.forEach(pivots.boom.userData.hang); parts.Main.list.forEach(pivots.boom.userData.hang);
+  parts.Jib.list.forEach(pivots.jib.userData.hang);
+  parts.Rudder.list.forEach(pivots.rudder.userData.hang);
+  parts.Centreboard.list.forEach(pivots.board.userData.hang);
+  root.add(pivots.boom, pivots.jib, pivots.rudder, pivots.board);
+
+  // メインシートのうち、車とブームのあいだを行き来する4本は、ブームが動くと長さと向きが変わる。
+  // 書き出した形（止まった姿）は使わず、端と端を結ぶ細い筒を毎回置き直す
+  const sx = parts.Mainsheet.extras, still = parts.Mainsheet.list[0], sheet = [];
+  {
+    const geo = new CylinderGeometry(sx.radius, sx.radius, 1, 6, 1, true).translate(0, 0.5, 0);
+    const c = still.geometry.attributes.color, col = new Uint8Array(geo.attributes.position.count * 4);
+    for (let i = 0; i < col.length; i += 4) col.set([c.getX(0) * 255, c.getY(0) * 255, c.getZ(0) * 255, 255], i);
+    geo.setAttribute('color', new BufferAttribute(col, 4, true));
+    const at = meshes.findIndex((e) => e.mesh === still);
+    meshes.splice(at, 1);
+    for (let k = 0; k < 4; k++) {
+      const mesh = new Mesh(geo, still.material);
+      mesh.name = `Mainsheet:${k}`;
+      sheet.push({ mesh, a: new Vector3().fromArray(sx.parts, k * 6), b: new Vector3().fromArray(sx.parts, k * 6 + 3) });
+      meshes.push({ mesh, part: 'Mainsheet', kind: 'paint', slot: 'paint' });
+      root.add(mesh);
+    }
+  }
+  const UPV = new Vector3(0, 1, 0), _b = new Vector3(), _d = new Vector3(), _q = new Quaternion();
+  let boomAngle = meta.boomAngle;
+  /** ブームの開き（rad、0 = 船の中心線、風下へ開くほど大きい）。帆とブームの金具が一緒に回り、メインシートが付いていく */
+  function setBoom(angle) {
+    boomAngle = angle;
+    pivots.boom.userData.turn(meta.lee * (angle - meta.boomAngle));
+    _q.copy(pivots.boom.quaternion);
+    for (const s of sheet) {
+      _b.copy(s.b).sub(pivots.boom.position).applyQuaternion(_q).add(pivots.boom.position);
+      _d.subVectors(_b, s.a);
+      const len = _d.length();
+      s.mesh.position.copy(s.a); s.mesh.scale.set(1, len, 1);
+      s.mesh.quaternion.setFromUnitVectors(UPV, _d.divideScalar(len));
+    }
+  }
+  setBoom(boomAngle);
+
+  // 帆のはためき: 帆の面に沿った座標（uv1 = 前の縁からの割合 u, 下の縁からの割合 v）で、後ろの縁ほど大きく波打たせる
+  const sails = meshes.filter((e) => e.kind === 'sail').map((e) => {
+    const g = e.mesh.geometry, base = g.attributes.position.array.slice(), nrm = g.attributes.normal.array.slice();
+    const sign = e.slot === 'sail_main_s' ? -1 : 1;                         // メインの裏の面は法線が逆なので、表と同じ向きへ動かす
+    return { g, base, nrm, uv: g.attributes.uv1, sign, phase: e.part === 'Jib' ? 1 : 0, gain: e.part === 'Jib' ? 1.6 : 1 };
+  });
+  /** @param {number} t 時刻（秒） @param {number} amp メインの後ろの縁の振れ幅（m）。ジブはその1.6倍 */
+  function flutter(t, amp) {
+    for (const s of sails) {
+      const arr = s.g.attributes.position.array;
+      for (let i = 0, j = 0; j < arr.length; i++, j += 3) {
+        const u = s.uv.getX(i), v = s.uv.getY(i);
+        const d = Math.sin((t + s.phase) * 9 + v * 6 + u * 4) * amp * s.gain * u * u * (0.35 + v) * s.sign;
+        arr[j] = s.base[j] + s.nrm[j] * d; arr[j + 1] = s.base[j + 1] + s.nrm[j + 1] * d; arr[j + 2] = s.base[j + 2] + s.nrm[j + 2] * d;
+      }
+      s.g.attributes.position.needsUpdate = true;
+    }
+  }
+
+  /** 帆の絵を読む（画像として読むので、制限の厳しい表示環境でも読める）。戻り値: 材質の名前 → テクスチャ。onLoad は1枚届くたびに呼ぶ */
+  function textures(anisotropy = 8, onLoad) {
+    const out = {}, loader = new TextureLoader();
+    for (const [slot, file] of Object.entries(DINGHY_TEXTURES)) {
+      const t = loader.load(new URL(file, modelUrl).href, () => { if (onLoad) onLoad(slot); });
+      t.flipY = false; t.colorSpace = SRGBColorSpace; t.anisotropy = anisotropy;
+      out[slot] = t;
+    }
+    return out;
+  }
+
+  return {
+    root, meta, meshes, pivots, textures, flutter, setBoom,
+    getBoom: () => boomAngle,
+    /** 舵の角度（rad、正 = 舵の後ろの縁が右舷へ） */
+    setRudder: (a) => pivots.rudder.userData.turn(-a),
+    /** センターボードを後ろへ跳ね上げる角度（rad、0 = いっぱいに下ろした状態） */
+    setBoard: (a) => pivots.board.userData.turn(a),
+  };
+}
