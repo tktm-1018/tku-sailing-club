@@ -125,15 +125,20 @@ export async function loadDinghy470(modelUrl) {
   if (hasCrew) parts.Crew.list.forEach((m) => crew.add(m));
   if (parts.Idle) parts.Idle.list.forEach((m) => idle.add(m));
   root.add(crew, idle);
-  // ティラーのエクステンション: 継ぎ目は舵と一緒に動く。乗員がいるときはスキッパーの手へ向け、いないときはデッキに寝かせた向きのまま舵と一緒に回す
+  // ティラーのエクステンション: 継ぎ目は舵と一緒に動く。乗員がいないときは、デッキに寝かせた向きのまま舵と一緒に回す。乗員がいるときは
+  // スキッパーの手へ向け、握りが手から離れないよう、長さも手までの距離に合わせる（人形の腕は動かないので、伸び縮みする棒として扱う。
+  // 舵がまっすぐのときの倍率は 1）
   let ext = null;
   if (parts.Ext && parts.Ext.list.length) {
-    const ex = parts.Ext.extras, g = new Group();
+    const ex = parts.Ext.extras, g = new Group(), inner = new Group();
+    const joint = new Vector3().fromArray(ex.joint), rest = new Vector3().fromArray(ex.rest).normalize(), hand = new Vector3().fromArray(ex.hand);
+    // 入れ物 g の x 軸を棒の向きにそろえ、g.scale.x を棒の長さの倍率にする。inner はその向きを元へ戻して、部品を艇の座標のまま入れる
+    const along = new Quaternion().setFromUnitVectors(new Vector3(1, 0, 0), rest);
     g.name = 'Ext';
-    g.position.fromArray(ex.joint);
-    parts.Ext.list.forEach((m) => { m.position.copy(g.position).negate(); g.add(m); });
-    root.add(g);
-    ext = { g, joint: g.position.clone(), rest: new Vector3().fromArray(ex.rest).normalize(), hand: new Vector3().fromArray(ex.hand) };
+    inner.quaternion.copy(along).invert();
+    parts.Ext.list.forEach((m) => { m.position.copy(joint).negate(); inner.add(m); });
+    g.add(inner); root.add(g);
+    ext = { g, joint, rest, hand, along, reach: hand.distanceTo(joint) };
   }
   let crewOn = hasCrew;
   const _j = new Vector3(), _e = new Vector3();
@@ -141,8 +146,14 @@ export async function loadDinghy470(modelUrl) {
     if (!ext) return;
     _j.copy(ext.joint).sub(pivots.rudder.position).applyQuaternion(pivots.rudder.quaternion).add(pivots.rudder.position);
     ext.g.position.copy(_j);
-    if (crewOn) ext.g.quaternion.setFromUnitVectors(ext.rest, _e.subVectors(ext.hand, _j).normalize());
-    else ext.g.quaternion.copy(pivots.rudder.quaternion);
+    if (crewOn) {
+      const reach = _e.subVectors(ext.hand, _j).length();
+      ext.g.quaternion.setFromUnitVectors(ext.rest, _e.divideScalar(reach)).multiply(ext.along);
+      ext.g.scale.x = reach / ext.reach;
+    } else {
+      ext.g.quaternion.copy(pivots.rudder.quaternion).multiply(ext.along);
+      ext.g.scale.x = 1;
+    }
   }
   /** 乗員の人形を見せる（true）・隠す（false）。人形のないモデルでは何もしない */
   function setCrew(on) {
