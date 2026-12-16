@@ -21,6 +21,8 @@ RENDER = argv[argv.index('--render') + 1] if '--render' in argv else None
 VIEWS = argv[argv.index('--views') + 1].split(',') if '--views' in argv else None
 TINT = '--tint' in argv   # 確認用にデッキへ色を付ける（形の境目を見やすくする）
 FACING = '--facing' in argv  # 確認用: 面の表を緑、裏を赤で塗る（面の向きの点検）
+CREW = '--crew' in argv      # 確認用のレンダリングに乗員を乗せる（書き出すデータには、乗員あり・なしの両方がいつも入る）
+NOSAILS = '--nosails' in argv  # 確認用のレンダリングで帆を外す（船の中を見やすくする）
 # 走る姿: 既定はポートタック（左舷から風を受け、ブームと帆は右舷へ。トップページの艇と同じ向き）。--tack starboard で逆
 LEE = 1.0 if ('--tack' in argv and argv[argv.index('--tack') + 1] == 'starboard') else -1.0   # 風下の舷（+1 = 左舷, -1 = 右舷）
 
@@ -67,6 +69,13 @@ MATS = {
     'rope_red': material('rope_red', '#cf3a2e', 0.85),
     'rope_white': material('rope_white', '#e9e9e4', 0.85),
     'strap': material('strap', '#23262a', 0.9),
+    # 乗員の人形（形は crew.py）。版画の見え方では、肌は紙の色、スーツと髪は墨、上着は縹、ライフジャケットと帽子は藍になる
+    'skin': material('skin', '#d8a47f', 0.6),
+    'suit': material('suit', '#1c2434', 0.7),
+    'top': material('top', '#8cbcea', 0.75),
+    'vest': material('vest', '#c8372d', 0.8),
+    'cap': material('cap', '#2b4f9e', 0.8),
+    'hair': material('hair', '#1d1a17', 0.9),
 }
 
 
@@ -419,10 +428,16 @@ for z in GUD:
 _t0 = on_transom(0, 0.672, 0.09)
 TILLER_END = np.array([1.26, 0.0, 0.672])
 rud.tube(G.catmull([_t0, _t0 + (0.25, 0, 0.012), (0.7, 0, 0.684), TILLER_END], 6), 0.0155, 'black', sides=10)
-EXT_END = np.array([2.16, -0.60 * LEE, 0.628])
-rud.tube([TILLER_END + (-0.05, 0, 0.022), TILLER_END + (-0.05, 0, 0.022) + (EXT_END - TILLER_END) * 0.02, EXT_END], 0.009, 'alu', sides=8)
-rud.lathe([(0.0, -0.012), (0.014, -0.012), (0.014, 0.10), (0.0, 0.10)], EXT_END, (EXT_END - TILLER_END), 'black', sides=8)
 rud.lathe([(0.011, 0.0), (0.011, 0.03)], TILLER_END + (-0.05, 0, 0.0), (0, 0, 1), 'black', sides=8)
+# エクステンションは別の部品にする（継ぎ目を中心に向きが変わる: 乗員がいないときは風上のデッキに寝かせ、いるときはスキッパーの手へ向ける）。
+# ここで作る形は、デッキに寝かせた姿
+ext = Mesh('Ext')
+EXT_J = TILLER_END + (-0.05, 0, 0.022)             # ティラーとの継ぎ目
+EXT_END = np.array([2.16, -0.60 * LEE, 0.628])     # 握りの手前の端
+EXT_LEN = float(np.linalg.norm(EXT_END - EXT_J))
+EXT_DIR = (EXT_END - EXT_J) / EXT_LEN
+ext.tube([EXT_J, EXT_END], 0.009, 'alu', sides=8)
+ext.lathe([(0.0, -0.012), (0.014, -0.012), (0.014, 0.10), (0.0, 0.10)], EXT_END, EXT_DIR, 'black', sides=8)
 
 # =====================================================================
 # 船体の文字「東経大」（両舷、黒のゴシック）
@@ -533,17 +548,20 @@ for s, tip, ch in zip((1, -1), SPR_TIP, CHAIN):
 STEM = np.array(on_deck(4.672, 0.0, 0.030))
 boat.tube([M(H_HOUND + 0.02, aft=-0.034), STEM], WIRE, 'steel', sides=5)
 boat.box(np.array(on_deck(4.645, 0, 0.012)), (0.105, 0.014, 0.030), 'steel')
-# トラピーズ（ワイヤー・握り・輪・ゴムひも）
+# トラピーズ（ワイヤー・握り・輪・ゴムひも）。風下の側は使わないので、いつも下がったまま。風上の側は、乗員がいないときだけこの姿
+# （乗員がいるときは、クルーの腰へ張る。下の「乗員」の所で作る）
+idle = Mesh('Idle')                      # 乗員がいないときだけ見せる部品
+TRAP_FOOT = lambda s: np.array(on_deck(2.62, s * (L.B(2.62) - 0.170), 0.004))     # ゴムひもがデッキに付く所
 for s in (1, -1):
+    _m = boat if s == LEE else idle
     grip = np.array([2.585, s * 0.705, 1.60])
     ring = grip + (0.0, 0.0, -0.30)
-    boat.tube([M(H_TRAP, side=s * 0.03), grip + (0, 0, 0.05)], WIRE, 'steel', sides=5)
-    boat.tube([grip + (-0.045, 0, 0.0), grip + (0.045, 0, 0.0)], 0.011, 'black', sides=8)
-    boat.tube([grip + (-0.035, 0, 0), grip + (0, 0, 0.05), grip + (0.035, 0, 0)], 0.003, 'steel', sides=5)
-    boat.tube([grip, ring + (0, 0, 0.03)], 0.004, 'rope_red', sides=5)
-    boat.tube(G.arc((0, 0), 0.028, 0, 360, 13)[:-1] @ np.array([[1, 0, 0], [0, 0, 1]]) + ring, 0.0035, 'steel', sides=5, closed=True)
-    foot = np.array(on_deck(2.62, s * (L.B(2.62) - 0.170), 0.004))
-    boat.tube([ring + (0, 0, -0.028), foot], 0.003, 'black', sides=5)
+    _m.tube([M(H_TRAP, side=s * 0.03), grip + (0, 0, 0.05)], WIRE, 'steel', sides=5)
+    _m.tube([grip + (-0.045, 0, 0.0), grip + (0.045, 0, 0.0)], 0.011, 'black', sides=8)
+    _m.tube([grip + (-0.035, 0, 0), grip + (0, 0, 0.05), grip + (0.035, 0, 0)], 0.003, 'steel', sides=5)
+    _m.tube([grip, ring + (0, 0, 0.03)], 0.004, 'rope_red', sides=5)
+    _m.tube(G.arc((0, 0), 0.028, 0, 360, 13)[:-1] @ np.array([[1, 0, 0], [0, 0, 1]]) + ring, 0.0035, 'steel', sides=5, closed=True)
+    _m.tube([ring + (0, 0, -0.028), TRAP_FOOT(s)], 0.003, 'black', sides=5)
 
 # ---- ブーム（ラフの下端の印がブームの上面。長さは印まで 2650 + 端）----
 BOOM_ANG = math.radians(9.0)             # ブームの開き（風下へ）
@@ -663,13 +681,25 @@ def unit(v):
     return v / np.linalg.norm(v)
 
 
-def rope(mesh, pts, r, mat, n_per=6, sides=6):
-    """点を通るなめらかなロープ。なめらかにつないだ線は、床に下りる所で床より下へふくらむことがあるので、床（船体の内側の面）の上に押さえる"""
-    P = np.array(G.catmull(pts, n_per) if len(pts) > 2 else pts, float)
+ROPE_CHECK = []   # 点検するロープ: (名前, 中心線（艇の座標）, 半径, 材質, [(点, 半径)] ＝ ロープが通ってよい所（手・滑車・クリート）)
+
+
+def rope(mesh, pts, r, mat, n_per=6, sides=6, fine=False):
+    """点を通るなめらかなロープ。なめらかにつないだ線は、床に下りる所で床より下へふくらむことがあるので、床（船体の内側の面）の上に押さえる
+    （船の外にある点はそのまま）。
+    fine=True: 点の間隔がふぞろいでも外へふくらまない線でつなぎ、細かくたどってから、まっすぐな所の点を間引く（壁や縁に沿わせるロープ）"""
+    if fine:
+        P = G.catmull_c(pts, 0.003)
+    else:
+        P = np.array(G.catmull(pts, n_per) if len(pts) > 2 else pts, float)
     for q in P:
-        if 0.07 < q[0] < L.LOA - 0.05:
+        if 0.07 < q[0] < L.LOA - 0.05 and abs(q[1]) < L.B(q[0]):
             q[2] = max(q[2], L.floor_z(q[0], q[1]) + r + 0.0015)
-    mesh.tube(P, r, mat, sides=sides)
+            if fine and 0.40 < q[0] < 2.85 and abs(q[1]) >= L.rim_y(q[0]):      # サイドデッキの上でも、面の上に押さえる
+                q[2] = max(q[2], L.deck_z(q[0], q[1]) + r + 0.0015)
+    if fine:
+        P = G.simplify(P, 0.0004)
+    mesh.tube(P, r, mat, sides=sides, even=fine)
     return P
 
 
@@ -700,9 +730,17 @@ CAR_BLOCK = CAR + (0, 0, 0.034)
 RATCH = np.array([1.765, 0.0, CASE_Z + 0.062])                                 # ラチェット（ケースの上、トラベラーのすぐ前）
 boat.box((RATCH[0], 0, CASE_Z + 0.003), (0.080, 0.062, 0.006), 'alu')
 boat.tube([(RATCH[0], 0, CASE_Z + 0.006), (RATCH[0], 0, RATCH[2] - 0.028)], 0.008, 'steel', sides=8)
-block(boat, RATCH, (0.25, 1, 0), r=0.029, t=0.018)
-boat.tube([RATCH + (-0.03, 0, -0.02), RATCH + (-0.085, 0, 0.012)], 0.006, 'black', sides=6)   # クリートの腕
-cleat(boat, RATCH + (-0.095, 0, 0.010), (-1, 0, 0))
+
+
+def swivel(mesh, h):
+    """ラチェットの滑車と、クリートの腕（台の上で回り、手元のロープが出ていく向き h を向く）。戻り値: ロープが滑車を出る点, クリートを通る点"""
+    h = unit((h[0], h[1], 0.0)); sd = np.array([-h[1], h[0], 0.0])
+    block(mesh, RATCH, -sd - h * 0.25, r=0.029, t=0.018)
+    mesh.tube([RATCH + h * 0.03 + (0, 0, -0.02), RATCH + h * 0.085 + (0, 0, 0.012)], 0.006, 'black', sides=6)   # クリートの腕
+    cleat(mesh, RATCH + h * 0.095 + (0, 0, 0.010), h)
+    return RATCH + h * 0.026 + (0, 0, 0.016), RATCH + h * 0.100 + (0, 0, 0.022)
+
+
 block(boat, CAR_BLOCK, (1, 0, 0), r=0.024, t=0.026)
 boat.tube([CAR, CAR_BLOCK], 0.006, 'steel', sides=6)
 
@@ -717,14 +755,24 @@ SHEET_PARTS = [(CAR + (0.030, 0.0, 0.006), _pa + (-0.008, 0, 0)), (CAR_BLOCK + (
 for a, b in SHEET_PARTS:
     sheet.tube([a, b], R_MAIN, 'rope_blue', sides=6)
 rope(boomfit, [boom_pt((BK_B[0] + 0.02, 0, -0.052)), boom_pt((BK_C[0] - 0.02, 0, -0.052))], R_MAIN, 'rope_blue')
-# 手元の側: ラチェットからトラベラーをまたいで床へ下り、床の上で輪になる
-_tail = [RATCH + (-0.026, 0.0, 0.016), RATCH + (-0.100, -0.004 * LEE, 0.022), (TRAV_X + 0.02, -0.07 * LEE, CASE_Z + 0.026), (TRAV_X - 0.05, -0.12 * LEE, CASE_Z - 0.03),
-         (1.50, -0.105 * LEE, 0.25), floor_pt(1.42, -0.075 * LEE, 0.02), floor_pt(1.34, -0.05 * LEE, 0.006)]
+# 手元の側: 余りは床の上で輪になる（コイル）。ラチェットからコイルまでは、乗員がいないときはトラベラーをまたいで床へ下りる
+# （乗員がいるときは、スキッパーの手を通る。下の「乗員」の所で作る）
 _cx, _cy = 1.16, 0.0
+COIL = []
 for k in range(41):                       # 床の上のコイル（2巻き半、2本のフットベルトの間）
     a = math.radians(-25 + 900 * k / 40); rr = 0.118 - 0.020 * k / 40
-    _tail.append(floor_pt(_cx + rr * 1.25 * math.cos(a), _cy + rr * math.sin(a) * LEE, 0.006 + 0.0075 * (k // 16)))
-rope(boat, _tail, R_MAIN, 'rope_blue', n_per=3)
+    COIL.append(floor_pt(_cx + rr * 1.25 * math.cos(a), _cy + rr * math.sin(a) * LEE, 0.006 + 0.0075 * (k // 16)))
+ROPE_CHECK.append(('メインシートのコイル', rope(boat, COIL, R_MAIN, 'rope_blue', n_per=3), R_MAIN, 'rope_blue', []))
+_o1, _o2 = swivel(idle, (-1, 0))
+_wm, _om = -LEE, R_MAIN + 0.002            # 風上の側へ、面から少し浮かせて
+_tx = TRAV_X - 0.0575                     # トラベラーの台の後ろの縁
+_p = rope(idle, [_o1, _o2, (_o2[0] - 0.012, 0.012 * _wm, _o2[2] - 0.006), (TRAV_X, 0.040 * _wm, CASE_Z + 0.044),      # クリートを出て、レールの上を越える
+                 (TRAV_X - 0.022, 0.056 * _wm, CASE_Z + 0.031), (TRAV_X - 0.044, 0.072 * _wm, CASE_Z + _om + 0.001), (_tx + 0.005, 0.085 * _wm, CASE_Z + _om),   # 台の上
+                 (_tx - 0.0012, 0.089 * _wm, CASE_Z - 0.003 + _om * 0.7), (_tx - _om, 0.093 * _wm, CASE_Z - 0.014),   # 台の後ろの角を回る
+                 (_tx - _om - 0.002, 0.098 * _wm, CASE_Z - 0.055), (1.552, 0.102 * _wm, 0.270),                         # 台の後ろをたれる
+                 floor_pt(1.500, 0.096 * _wm, 0.030), floor_pt(1.430, 0.075 * _wm, 0.006), floor_pt(1.340, 0.050 * _wm, 0.006)] + COIL[:2],
+          R_MAIN, 'rope_blue', fine=True)
+ROPE_CHECK.append(('メインシートの手元（艇だけ）', _p, R_MAIN, 'rope_blue', [(RATCH, 0.13)]))
 
 # ---- バング（ブームを下へ引く）: ブームの 570mm の所 → マストの足元 ----
 V_TOP, V_BOT = boom_pt((-0.570, 0, -0.036)), M(0.115, aft=0.050)
@@ -772,16 +820,63 @@ for sg in (1, -1):
     boat.box(lead(sg) + (0, 0, -0.021), (0.046, 0.026, 0.010), 'steel')
     cleat(boat, jib_cleat(sg), (-1, 0, 0))
 _slab_z = PART_Z1 + 0.0045
-_cl = J_CLEW * (1, LEE, 1)                # 下の点は「y が正＝風下」で書き、最後に実際の舷へ移す
-_js = [_cl + (0.0, 0.0, -0.012), lead(1) + (0.014, -0.004, 0.012), lead(1) + (-0.016, 0.0, 0.004), jib_cleat(1) + (0.030, 0, 0.016), jib_cleat(1) + (-0.030, 0, 0.016),
-       (2.270, 0.488, 0.565), (2.215, 0.452, 0.470), (2.170, 0.400, 0.300), floor_pt(2.150, 0.330, 0.012), floor_pt(2.130, 0.200, 0.005), floor_pt(2.115, 0.105, 0.006),
-       (2.110, 0.068, 0.330), (2.108, 0.050, CASE_Z + 0.006), (2.106, 0.0, CASE_Z + 0.0075), (2.104, -0.050, CASE_Z + 0.006), (2.102, -0.068, 0.330),
-       floor_pt(2.100, -0.105, 0.006), floor_pt(2.110, -0.200, 0.005), floor_pt(2.140, -0.330, 0.012), (2.170, -0.400, 0.300), (2.215, -0.452, 0.470), (2.270, -0.488, 0.565),
-       jib_cleat(-1) + (-0.030, 0, 0.016), jib_cleat(-1) + (0.030, 0, 0.016), lead(-1) + (-0.016, 0.0, 0.004), lead(-1) + (0.014, 0.004, 0.012),
-       (2.800, -0.380, 0.660), (3.020, -0.215, _slab_z + 0.004), (3.165, -0.085, _slab_z + 0.0005), (3.226, 0.0, _slab_z), (3.180, 0.085, _slab_z + 0.0005),
-       (3.060, 0.220, _slab_z + 0.010), (2.900, 0.330, 0.745), _cl + (0.012, 0.0, -0.006)]
-_js = [np.asarray(q, float) * (1, LEE, 1) for q in _js]
-rope(boat, _js, R_JIB, 'rope_yellow', n_per=4)
+
+
+def wall_rope(x, fr, off=R_JIB + 0.002):
+    """サイドタンクの内側の壁（縁の丸み → 壁 → 床との丸み）の面の上に置く点（左舷の側）。fr: 縁（0）から床の際（1）までの道のりの割合, off: 面から離す距離"""
+    wp = np.array(wall_profile('side', x, (x, L.rim_y(x)), (0.0, -1.0)))[:, 1:]
+    wp = G.resample(wp, 60)
+    t = np.gradient(wp, axis=0)[int(round(fr * 59))]; t /= np.linalg.norm(t)
+    q = wp[int(round(fr * 59))] + np.array([t[1], -t[0]]) * off
+    return np.array([x, q[0], q[1]])
+
+
+def wall_foot(x):
+    """サイドタンクの壁が床に下りきる所（床との丸みの終わり）の、中心線からの距離"""
+    return float(wall_profile('side', x, (x, L.rim_y(x)), (0.0, -1.0))[-1][1])
+
+
+# 縁の丸みは道のりの 0〜0.16、床との丸みは 0.88〜1。丸みの所は点を細かく置く
+WALL_FR = (0.0, 0.04, 0.08, 0.12, 0.16, 0.25, 0.40, 0.55, 0.70, 0.82, 0.885, 0.92, 0.95, 0.98, 1.0)
+
+
+def wall_run(x0, x1, off, frs=WALL_FR):
+    """縁の上（道のり 0）から床の際（1）まで、壁の面に沿って下りる点の列（左舷の側）。前後の位置は x0 から x1 へ移る"""
+    return [wall_rope(x0 + (x1 - x0) * f, f, off) for f in frs]
+
+
+def jib_wall(sg):
+    """ジブシートが、クリートの後ろから縁の丸みを越え、壁に沿って床の際まで下りる点の列（上から下へ）。sg: 舷"""
+    return [q * (1, sg, 1) for q in wall_run(2.285, 2.160, R_JIB + 0.002)]
+
+
+# 下の点は「y が正＝風下」で書き、最後に実際の舷へ移す
+_cl = J_CLEW * (1, LEE, 1)
+JS_A = [_cl + (0.0, 0.0, -0.012), lead(1) + (0.014, -0.004, 0.012), lead(1) + (-0.016, 0.0, 0.004), jib_cleat(1) + (0.030, 0, 0.016), jib_cleat(1) + (-0.030, 0, 0.016)]
+JS_C = [jib_cleat(-1) + (-0.030, 0, 0.016), jib_cleat(-1) + (0.030, 0, 0.016), lead(-1) + (-0.016, 0.0, 0.004), lead(-1) + (0.014, 0.004, 0.012),
+        (2.800, -0.380, 0.660), (3.020, -0.215, _slab_z + 0.004), (3.165, -0.085, _slab_z + 0.0005), (3.226, 0.0, _slab_z), (3.180, 0.085, _slab_z + 0.0005),
+        (3.060, 0.220, _slab_z + 0.010), (2.900, 0.330, 0.745), _cl + (0.012, 0.0, -0.006)]
+# クリートとクリートのあいだ（乗員がいないとき）: 風下の壁を下り、床からケースをまたいで、風上の壁を上る
+_oj = R_JIB + 0.002                      # 面から浮かせる距離
+JS_UP = jib_wall(-1)[::-1]               # 床の際から、風上のクリートの後ろへ上る点の列（乗員がいるときも同じ）
+_capy = 0.055                            # ケースのふたの幅の半分
+
+
+def _over_case(x, sg):
+    """床からケースの横を上り、ふたの角を回って、ふたのまん中まで（sg: 上る側の舷。「y が正＝風下」の座標）"""
+    return [floor_pt(x + 0.006, sg * 0.130, 0.006), floor_pt(x + 0.003, sg * 0.090, 0.014), (x + 0.002, sg * (_capy + _oj + 0.008), 0.200),
+            (x + 0.001, sg * (_capy + _oj + 0.002), 0.300), (x, sg * (_capy + _oj), CASE_Z - 0.024), (x, sg * (_capy + _oj), CASE_Z - 0.010),
+            (x, sg * (_capy - 0.003 + _oj * 0.707), CASE_Z - 0.003 + _oj * 0.707), (x, sg * (_capy - 0.014), CASE_Z + _oj), (x, sg * 0.022, CASE_Z + _oj)]
+
+
+JS_B = ([JS_A[-1], JS_A[-1] + (-0.015, -0.002, -0.006)] + jib_wall(1) + [floor_pt(2.146, wall_foot(2.15) - 0.032, 0.006), floor_pt(2.128, 0.215, 0.006)]
+        + _over_case(2.108, 1) + _over_case(2.108, -1)[::-1]
+        + [floor_pt(2.128, -0.215, 0.006), floor_pt(2.146, -(wall_foot(2.15) - 0.032), 0.006)] + JS_UP + [JS_C[0] + (-0.015, 0.002, -0.006), JS_C[0]])
+_lw = lambda pts: [np.asarray(q, float) * (1, LEE, 1) for q in pts]
+_jfree = [(q * (1, LEE, 1), d) for q, d in ((lead(1), 0.05), (lead(-1), 0.05), (jib_cleat(1), 0.06), (jib_cleat(-1), 0.06), (_cl, 0.03))]
+for _nm, _ms, _pts, _fn in (('ジブシート（風下・張っている側）', boat, JS_A, False), ('ジブシート（風上・たるむ側）', boat, JS_C, False),
+                            ('ジブシート（クリートのあいだ・艇だけ）', idle, JS_B, True)):
+    ROPE_CHECK.append((_nm, rope(_ms, _lw(_pts), R_JIB, 'rope_yellow', n_per=4, fine=_fn), R_JIB, 'rope_yellow', _jfree))
 boat.tube([J_CLEW + (0.004, 0, -0.012), J_CLEW + (0.004, 0, 0.004)], 0.007, 'steel', sides=6)   # クリューの金具
 
 # ---- フットベルト（足を掛ける帯）: スォートの後ろ → 船尾の坂の手前 ----
@@ -807,9 +902,170 @@ for sg in (1, -1):
 for sg in (1, -1):
     boat.box(tuple(floor_pt(1.93, sg * 0.125, 0.0015)), (0.115, 0.040, 0.004), 'trim')
 
+# =====================================================================
+# 乗員（スキッパーとクルーの人形）と、乗員がいるときのロープ・トラピーズ
+# =====================================================================
+# 人形は特定の人に似せない（形は crew.py）。風上を y の正として作り、最後に実際の舷へ移す（左右が入れかわっても、人形は左右対称なので同じ）。
+# スキッパー: 風上のデッキに座って体を外へ出し（ハイクアウト）、後ろの手でエクステンション、前の手でメインシートを持つ。
+# クルー: 風上のガンネルに立ち、体をまっすぐ伸ばしてトラピーズに出る。両手でジブシートを持つ。
+import crew as CR            # noqa: E402
+
+W = -LEE                                  # 風上の舷（y の符号）
+wc = lambda q: np.asarray(q, float) * (1, W, 1)     # 艇の座標 ⇄ 風上を y の正とする座標（同じ式で行き来できる）
+crewm = Mesh('Crew')
+_rad = math.radians
+_X, _Z = np.array([1.0, 0, 0]), np.array([0, 0, 1.0])
+
+# ---- スキッパー ----
+S_H = 1.72 / 1.75
+EXT_HOLD = EXT_LEN + 0.045                # 握る所（エクステンションの先の黒い握り）の、継ぎ目からの距離
+_tp, _tc = (0, math.sin(_rad(26)), math.cos(_rad(26))), (0, math.sin(_rad(42)), math.cos(_rad(42)))            # 骨盤は 26°、胸は 42° 外へ倒す
+_fp, _fc = (math.sin(_rad(15)), -math.cos(_rad(15)), 0), (math.sin(_rad(38)), -math.cos(_rad(38)), 0)          # 体は船の中を向き、胸は船首の側へひねる
+
+
+def helm_frame(hx):
+    P = np.array([hx, L.B(hx) - 0.020, L.deck_z(hx, L.B(hx) - 0.05) + 0.095 * S_H])       # 腰はガンネルの上
+    F = CR.frame(S_H, P, _tp, _tc, _fp, _fc)
+    return F, F['C'] + F['fc'] * 0.27 * S_H - F['tc'] * 0.20 * S_H - F['lc'] * 0.04 * S_H    # 胸の前（エクステンションを握る所）
+
+
+HX = 1.85
+for _ in range(8):                        # 握る所がちょうど握りの位置に来るよう、座る位置を前後に動かす
+    HF, HAND_EXT = helm_frame(HX)
+    _d = float(np.linalg.norm(HAND_EXT - EXT_J))
+    HX += (EXT_HOLD - _d) * _d / (HAND_EXT[0] - EXT_J[0])
+HF, HAND_EXT = helm_frame(HX)
+HAND_SHEET = HF['C'] + HF['fc'] * 0.30 * S_H - HF['tc'] * 0.30 * S_H + HF['lc'] * 0.11 * S_H      # お腹の前（メインシートを持つ所）
+H = CR.figure(crewm, S_H, HF['P'], _tp, _tc, _fp, _fc,
+              head_up=CR.unit(HF['tc'] * 0.45 + _Z * 0.55), head_front=(0.9, -0.42, 0.05),
+              ankles=[(HX + 0.135, 0.265, 0.300), (HX - 0.105, 0.265, 0.275)],              # 足の甲をフットベルトの下に掛ける
+              knee_hints=[(0.3, 0, 1), (-0.3, 0, 1)], toes=[(0.10, -0.90, -0.42), (-0.08, -0.90, -0.42)],
+              hands=[HAND_SHEET, HAND_EXT], elbow_hints=[(0.6, 0.3, -0.7), (-0.5, 0.2, -0.8)])
+
+# ---- クルー ----
+S_C = 1.80 / 1.75
+_al = _rad(16)                            # 体はデッキの面から 16° 上
+C_D, C_UP = np.array([0.0, math.cos(_al), math.sin(_al)]), np.array([0.0, -math.sin(_al), math.cos(_al)])   # 足から頭への向きと、それに直角で上の向き
+_rail = lambda x: np.array([x, L.B(x) + 0.012, L.ZS(x) + 0.006])                # 足の裏が当たるガンネルの角
+C_FEET = [_rail(2.745), _rail(2.385)]                                            # 前の足はシュラウドのすぐ後ろ
+C_P = (C_FEET[0] + C_FEET[1]) / 2 + C_D * (CR.ANKLE + 0.812) * S_C
+_cfp, _cfc = C_UP * math.cos(_rad(18)) + _X * math.sin(_rad(18)), C_UP * math.cos(_rad(30)) + _X * math.sin(_rad(30))   # 体の前は上。胸は船首の側へひねる
+_ctc = CR.unit(C_D + C_UP * 0.14)                                                # 上体を少し起こす
+CF = CR.frame(S_C, C_P, C_D, _ctc, _cfp, _cfc)
+# トラピーズ: マストの上（規則の高さ）から、ハーネスの金具へ。握りは金具から 0.26m 上にぶら下がる
+TRAP_TOP = wc(M(H_TRAP, side=W * 0.03))
+HOOK = CF['P'] + CF['tp'] * 0.035 * S_C + CF['fp'] * 0.178 * S_C
+_uw = CR.unit(TRAP_TOP - HOOK)
+GRIP = HOOK + _uw * 0.26
+# ジブシートは、お腹の前で両手に持つ（前の手 → 後ろの手の順に通る）
+HAND_JF = CF['P'] + CF['tp'] * 0.27 * S_C + CF['fp'] * 0.20 * S_C + CF['lp'] * 0.10 * S_C
+HAND_JA = CF['P'] + CF['tp'] * 0.16 * S_C + CF['fp'] * 0.19 * S_C - CF['lp'] * 0.13 * S_C
+C = CR.figure(crewm, S_C, C_P, C_D, _ctc, _cfp, _cfc,
+              head_up=CR.unit(C_D + C_UP * 0.45), head_front=(0.75, -0.25, 0.6),
+              ankles=[f + C_D * CR.ANKLE * S_C for f in C_FEET], knee_hints=[CF['fp'] + _X * 0.25, CF['fp'] - _X * 0.25],
+              toes=[C_UP * 0.92 + _X * 0.38, C_UP * 0.98 - _X * 0.12],
+              hands=[HAND_JF, HAND_JA], elbow_hints=[CF['lp'] - CF['fp'] * 0.5, -CF['lp'] - CF['fp'] * 0.2], harness=True)
+# 人形だけの面（このあと作るロープを、体の面にそわせるのに使う）
+from mathutils.bvhtree import BVHTree as _BVH      # noqa: E402
+from mathutils import Vector as _Vec               # noqa: E402
+_body = _BVH.FromPolygons([_Vec(v) for v in crewm.v], [tuple(f) for f in crewm.f])
+
+
+def on_body(origin, toward, off):
+    """origin から toward の向きへ進んで最初に当たる体の面から、off だけ外へ離した点"""
+    d = CR.unit(toward)
+    loc, nrm, _i, _d = _body.ray_cast(_Vec(origin), _Vec(d))
+    assert loc is not None, '体に当たらない: %s → %s' % (origin, d)
+    n = np.array(nrm); n = -n if np.dot(n, d) > 0 else n
+    return np.array(loc) + n * off
+
+
+_gx = CR.ortho(_X, _uw)                                                          # 握りの向き（ワイヤーに直角、ほぼ前後）
+crewm.tube([TRAP_TOP, GRIP + _uw * 0.05], WIRE, 'steel', sides=5)
+crewm.tube([GRIP - _gx * 0.045, GRIP + _gx * 0.045], 0.011, 'black', sides=8)
+crewm.tube([GRIP - _gx * 0.035, GRIP + _uw * 0.05, GRIP + _gx * 0.035], 0.003, 'steel', sides=5)
+crewm.tube([GRIP, HOOK + _uw * 0.03], 0.004, 'rope_red', sides=5)
+crewm.tube([HOOK + (_uw * math.cos(a) + _gx * math.sin(a)) * 0.028 for a in np.linspace(0, 2 * math.pi, 13)[:-1]], 0.0035, 'steel', sides=5, closed=True)
+crewm.tube([CF['P'] + CF['tp'] * 0.035 * S_C + CF['fp'] * 0.138 * S_C, HOOK - _uw * 0.012, HOOK - _uw * 0.026 + CF['fp'] * 0.010], 0.0045, 'steel', sides=6)   # 金具（フック）
+crewm.tube([HOOK - _uw * 0.028, wc(TRAP_FOOT(W))], 0.003, 'black', sides=5)       # ゴムひも（使っているあいだは伸びる）
+
+# ---- メインシートの手元: ラチェット → クリート → スキッパーの前の手 → 手からデッキへたれる → 縁を越えて壁を下りる → 床の壁ぎわを後ろへ → コイル ----
+_hs = H['hand'][0]
+_o1, _o2 = swivel(crewm, (_hs[0] - RATCH[0], _hs[1] - RATCH[1]))
+_om = R_MAIN + 0.002
+_dk = lambda x, y: np.array(on_deck(x, y, _om))
+_mx = _hs[0] + 0.012                      # 手の真下より少し前（腿に当たらない所）
+_p = rope(crewm, [_o1, _o2, _hs + CR.unit(_o2 - _hs) * 0.025, _hs + (0.008, -0.006, -0.040), (_mx, _hs[1] - 0.012, _hs[2] - 0.130),
+                  (_mx, _hs[1] - 0.016, L.deck_z(_mx, _hs[1]) + 0.110), (_mx, _hs[1] - 0.026, L.deck_z(_mx, _hs[1]) + 0.040),      # 手からまっすぐたれて
+                  _dk(_mx - 0.002, _hs[1] - 0.060), _dk(_mx - 0.008, _hs[1] - 0.130), _dk(2.118, L.rim_y(2.118) + 0.060)]            # デッキの上を内へ
+          + wall_run(2.115, 2.100, _om)                                                                                          # 縁を越え、壁を下りる（ひざのすぐ前）
+          + [floor_pt(2.085, wall_foot(2.09) - 0.030, 0.006), floor_pt(2.020, 0.288, 0.006), floor_pt(1.900, 0.284, 0.006), floor_pt(1.770, 0.284, 0.006),
+             floor_pt(1.650, 0.268, 0.006), floor_pt(1.550, 0.225, 0.006), floor_pt(1.455, 0.150, 0.006), floor_pt(1.385, 0.085, 0.006)]
+          + [wc(q) for q in COIL[:2]], R_MAIN, 'rope_blue', fine=True)
+ROPE_CHECK.append(('メインシートの手元（乗員）', [wc(q) for q in _p], R_MAIN, 'rope_blue', [(wc(_hs), 0.075), (RATCH, 0.13)]))
+
+# ---- ジブシートの、クリートとクリートのあいだ ----
+# 風下のクリート → 艇を横切り、クルーの両ひざのあいだを通って前の手 → 後ろの手 → 余りはお腹の上から腿のあいだへ落ち、
+# ガンネルまでたれる → デッキを横切り、壁を下りて床 → 床の壁ぎわを後ろへ → 風上の壁を上ってクリート
+_hf, _hj = C['hand'][0], C['hand'][1]
+_lee = lambda q: np.asarray(q, float) * (1, -1, 1)                               # 「y が正＝風下」で書いた点 → 風上を正とする座標
+_cb = lambda l, t, f: CF['P'] + (CF['lp'] * l + CF['tp'] * t + CF['fp'] * f) * S_C   # クルーの骨盤を原点にした点（船首の側, 頭の向き, 体の前）
+_c0 = _lee(JS_A[-1])                                                             # 風下のクリートの後ろの端
+_w0 = _c0 + (-0.016, 0.040, 0.012)                                               # クリートを出て、風上へ向きを変えた所
+_work = G.catenary(_w0, _hf + CR.unit(_c0 - _hf) * 0.030, slack=1.002, n=8)      # 張っている側（ほぼまっすぐ、わずかにたるむ）
+_h2 = CR.unit(_hf - _hj)
+_bel = lambda l, t, more=0.0: on_body(_cb(l, t, 0.40), -CF['fp'], _oj + more)   # お腹の上の点（体の前から当てる）
+_h1, _k1 = C['hip'][1], C['knee'][1]                                             # 後ろの脚の腿
+_ta = CR.unit(_k1 - _h1); _tf = CR.ortho(CF['fp'], _ta); _tl = CR.ortho(CF['lp'], _ta)
+
+
+def _thigh(u, deg, start):
+    """後ろの腿の面の上の点。u: 股関節（0）からひざ（1）への位置, deg: 腿の軸のまわりの角度（0 = 体の前, 90 = 両腿のあいだの側）"""
+    e = _tf * math.cos(_rad(deg)) + _tl * math.sin(_rad(deg))
+    return on_body(_h1 + (_k1 - _h1) * u + e * start, -e, _oj)
+
+
+_lap = [_hj - _h2 * 0.030 - CF['fp'] * 0.012 * S_C, _cb(-0.112, 0.105, 0.150), _bel(-0.108, 0.060), _bel(-0.108, 0.010), _bel(-0.104, -0.030),   # 後ろの手 → お腹の上（金具の台の後ろ）
+        _bel(-0.097, -0.052, 0.003), _bel(-0.085, -0.078), _bel(-0.069, -0.100),                                                       # 帯の縁を越えて、後ろの腿の上へ
+        _thigh(0.245, 38, 0.30), _thigh(0.265, 50, 0.14), _thigh(0.285, 62, 0.13), _thigh(0.305, 75, 0.125), _thigh(0.32, 88, 0.12), _thigh(0.335, 102, 0.12)]                            # 腿の内側を回って、両腿のあいだへ落ちる
+JX = 2.560                                                                       # 余りがガンネルを越える位置（クルーの両足のあいだ）
+_gun = [(JX + dx, L.B(JX) + o, L.ZS(JX) + dz) for dx, o, dz in (                 # ガンネルの縁を越える点（外 → 内）。縁の断面は LIP_P
+    (-0.002, 0.0145 + _oj + 0.004, -0.004), (-0.001, 0.01275 + 0.752 * _oj, 0.0025 + 0.659 * _oj), (0.0, 0.008, 0.0050 + _oj), (0.001, -0.001, 0.0052 + _oj),
+    (0.002, -0.009, 0.0042 + _oj))]
+_hang = G.catenary(_lap[-1], _gun[0], slack=1.085, n=14)[1:-1]                   # 腿のあいだからガンネルまで、重さでたれる
+_dj = lambda x, y: np.array(on_deck(x, y, _oj))
+_deck = [_dj(JX + 0.004, L.B(JX) - 0.030), _dj(JX + 0.008, L.B(JX) - 0.110), _dj(JX + 0.014, L.B(JX) - 0.220), _dj(JX + 0.019, L.rim_y(JX) + 0.050)]
+_fl = lambda x, y: floor_pt(x, y, 0.006)
+_p = rope(crewm, [_c0, _c0 + (-0.014, 0.010, 0.003), _w0] + list(_work[1:]) + [(_hf + _hj) / 2 + CF['fp'] * 0.045 * S_C + CF['tp'] * 0.020 * S_C, _hj + _h2 * 0.030]
+          + _lap + list(_hang) + _gun + _deck + wall_run(JX + 0.022, JX + 0.030, _oj)
+          + [_fl(JX + 0.022, wall_foot(JX + 0.02) - 0.030), _fl(2.510, 0.262), _fl(2.420, 0.238), _fl(2.330, 0.262), _fl(2.245, 0.240), _fl(2.190, 0.222),   # 床の上を後ろへ
+             _fl(2.152, 0.226), _fl(2.132, 0.252), _fl(2.136, 0.284)]                                                                  # 向きを変えて壁へ
+          + [_lee(q) for q in JS_UP] + [_lee(JS_C[0] + (-0.015, 0.002, -0.006)), _lee(JS_C[0])], R_JIB, 'rope_yellow', fine=True)
+ROPE_CHECK.append(('ジブシート（乗員）', [wc(q) for q in _p], R_JIB, 'rope_yellow',
+                   [(wc(_hf), 0.075), (wc(_hj), 0.075), (wc(_c0), 0.06), (wc(_lee(JS_C[0])), 0.06)]))
+crewm.transform(np.diag([1.0, W, 1.0]))
+EXT_HAND = wc(H['hand'][1])               # エクステンションを握る手（艇の座標）
+
+print('CREW スキッパー: 座る位置 x %.3f  握りまで %.3f (目標 %.3f)  前の手→ラチェット %.3f' % (HX, np.linalg.norm(H['hand'][1] - EXT_J), EXT_HOLD, np.linalg.norm(_hs - RATCH)))
+for _n, _f, _s in (('スキッパー', H, S_H), ('クルー', C, S_C)):
+    print('CREW %s: 腕の伸び 前 %.2f 後 %.2f  脚の伸び 前 %.2f 後 %.2f（1 = いっぱい）  手のずれ 前 %.1fmm 後 %.1fmm' % (
+        _n, *[np.linalg.norm(_f['wrist'][k] - _f['shoulder'][k]) / ((CR.UPPER + CR.FORE) * _s) for k in (0, 1)],
+        *[np.linalg.norm(_f['ankle'][k] - _f['hip'][k]) / ((CR.THIGH + CR.SHIN) * _s) for k in (0, 1)],
+        *[np.linalg.norm(_f['hand'][k] - t) * 1000 for k, t in ((0, HAND_SHEET if _f is H else HAND_JF), (1, HAND_EXT if _f is H else HAND_JA))]))
+print('CREW クルー: 腰の高さ %.3f  頭の位置 y %.3f z %.3f  ワイヤーの長さ %.3f' % (C['P'][2], C['head'][1], C['head'][2], np.linalg.norm(TRAP_TOP - HOOK)))
+for _n, _f in (('スキッパー', H), ('クルー', C)):
+    print('JOINT %s: ' % _n + '  '.join('%s %s' % (k, ' / '.join('(%.3f %.3f %.3f)' % tuple(q) for q in _f[k])) for k in ('hip', 'knee', 'ankle', 'shoulder', 'elbow', 'hand')))
+for _k, _nm in ((0, '前'), (1, '後')):   # スキッパーの腿がデッキの縁にめり込んでいないか（縁の真上での、腿の下面とデッキのすき間）
+    _a, _b = H['hip'][_k], H['knee'][_k]
+    _t = (L.rim_y(_a[0]) - _a[1]) / (_b[1] - _a[1]); _q = _a + (_b - _a) * _t
+    print('CREW スキッパーの%sの腿: 縁の上でのすき間 %.1fmm' % (_nm, (_q[2] - (0.088 + (0.058 - 0.088) * _t) * S_H - L.deck_z(_q[0], _q[1])) * 1000))
+
 boom.transform(BOOM_M, GOOSE)
 boom.merge(boomfit)
 objs = {'Boat': boat.build(MATS), 'Centreboard': cb.build(MATS, origin=CB_PIVOT), 'Rudder': rud.build(MATS, origin=tuple(RUD_AX0))}
+objs['Ext'] = ext.build(MATS, origin=tuple(EXT_J))
+objs['Idle'] = idle.build(MATS)           # 乗員がいないときだけ見せる（風上のトラピーズ、メインシートの手元、ジブシートのクリートのあいだ）
+objs['Crew'] = crewm.build(MATS)          # 乗員がいるときだけ見せる（人形と、人形が持つロープ・トラピーズ）
 objs['Mainsheet'] = sheet.build(MATS)
 objs['Boom'] = boom.build(MATS, origin=tuple(PIVOT))
 objs['Main'] = main.build(MATS, origin=tuple(PIVOT), smooth_angle=180)
@@ -818,7 +1074,7 @@ objs['Jib'] = jib.build(MATS, origin=tuple(J_TACK), smooth_angle=180)
 for _n, _o in objs.items():
     _me = _o.data
     print('PART %-12s 頂点 %6d  三角形 %6d' % (_n, len(_me.vertices), sum(len(p.vertices) - 2 for p in _me.polygons)))
-for _m in (boat, cb, rud, sheet, boom, main, jib):
+for _m in (boat, cb, rud, ext, idle, crewm, sheet, boom, main, jib):
     print('FIX %-12s 部品 %4d  閉じた部品 %4d  向きを直した面 %5d' % ((_m.name,) + tuple(_m.fixed)))
 if '--check' in argv:      # 点検: 閉じた部品の体積が正（＝面の表が外向き）か
     import bmesh
@@ -849,6 +1105,7 @@ if '--check' in argv:      # 点検: 閉じた部品の体積が正（＝面の�
         bm.free()
     # 点検: 薄く浮かせて貼った面（文字・すべり止めの帯）が、下の面にもぐっていないか。面の上の点から下の面までのすき間を測る
     from mathutils.bvhtree import BVHTree
+    from mathutils import Vector
     _me = objs['Boat'].data
     _names = [m.name for m in _me.materials]
     _vs = [v.co.copy() for v in _me.vertices]
@@ -871,20 +1128,59 @@ if '--check' in argv:      # 点検: 閉じた部品の体積が正（＝面の�
     # 点検: 船の中の部品（ロープ・金具・台）が、船体の外へ突き抜けていないか。船体の外板（下や横を向いた面）より 2mm 以上外にある頂点を数える
     _hi = _names.index('hull')
     _hb = BVHTree.FromPolygons(_vs, [tuple(p.vertices) for p in _me.polygons if p.material_index == _hi and p.normal.z < 0.2])
-    _out = {}
-    for p in _me.polygons:
-        _nm = _names[p.material_index]
-        if _nm in ('hull', 'text'):
-            continue
-        for i in p.vertices:
-            loc, nrm, _i, _d = _hb.find_nearest(_vs[i])
-            d = (_vs[i] - loc).dot(nrm)
-            if d > 0.002:
-                _out.setdefault(_nm, {})[i] = d
-    print('POKE 船体の外へ 2mm 以上出ている頂点: %s' % ({k: len(v) for k, v in _out.items()} or 'なし'))
-    for k, v in _out.items():
-        w = sorted(v.items(), key=lambda t: -t[1])[:4]
-        print('   %-12s %s' % (k, ['%.1fmm @(%.3f, %.3f, %.3f)' % (d * 1000, *_vs[i]) for i, d in w]))
+    for _pn in ('Boat', 'Idle'):               # Idle = 乗員がいないときだけ見せるロープ
+        _pm = objs[_pn].data; _pnames = [m.name for m in _pm.materials]; _pv = [v.co.copy() for v in _pm.vertices]
+        _out = {}
+        for p in _pm.polygons:
+            _nm = _pnames[p.material_index]
+            if _nm in ('hull', 'text'):
+                continue
+            for i in p.vertices:
+                loc, nrm, _i, _d = _hb.find_nearest(_pv[i])
+                d = (_pv[i] - loc).dot(nrm)
+                if d > 0.002:
+                    _out.setdefault(_nm, {})[i] = d
+        print('POKE %-5s 船体の外へ 2mm 以上出ている頂点: %s' % (_pn, {k: len(v) for k, v in _out.items()} or 'なし'))
+        for k, v in _out.items():
+            w = sorted(v.items(), key=lambda t: -t[1])[:4]
+            print('   %-12s %s' % (k, ['%.1fmm @(%.3f, %.3f, %.3f)' % (d * 1000, *_pv[i]) for i, d in w]))
+    # 点検: ロープが、艇や人形の面を突き抜けていないか。ロープの中心線を 2mm きざみでたどり、いちばん近い面までの距離を測る
+    # （距離がロープの半径より小さい所 ＝ ロープが面に食い込んでいる所。手や滑車・クリートのまわりと、同じ色のロープどうしは除く）
+    def _tree(parts, skip):
+        vs, polys, names = [], [], []
+        for n in parts:
+            o = objs[n]; me = o.data; base = len(vs); mn = [m.name for m in me.materials]
+            vs.extend(v.co + o.location for v in me.vertices)
+            for p in me.polygons:
+                if mn[p.material_index] != skip:
+                    polys.append(tuple(base + i for i in p.vertices)); names.append(n + '/' + mn[p.material_index])
+        return BVHTree.FromPolygons(vs, polys), names
+
+    for _nm, _P, _r, _mat, _free in ROPE_CHECK:
+        _P = np.array(_P, float)
+        _Q = [_P[0]]
+        for a, b in zip(_P[:-1], _P[1:]):
+            n = max(int(np.linalg.norm(b - a) / 0.002), 1)
+            _Q.extend(a + (b - a) * (k + 1) / n for k in range(n))
+        _Q = [q for q in _Q if not any(np.linalg.norm(q - np.asarray(h, float)) < d for h, d in _free)]
+        _with = [('艇', _tree(('Boat', 'Centreboard', 'Rudder', 'Boom', 'Mainsheet'), _mat)), ('帆', _tree(('Main', 'Jib'), _mat))]
+        if '乗員' in _nm:
+            _with.append(('人形', _tree(('Crew',), _mat)))
+        if '艇だけ' in _nm:
+            _with.append(('艇だけのときの部品', _tree(('Idle',), _mat)))
+        for _tn, (_tr, _mn) in _with:
+            hit = [_tr.find_nearest(Vector(q)) for q in _Q]
+            D = np.array([h[3] for h in hit]) - _r
+            runs = []
+            for k in np.nonzero(D < -0.0005)[0]:        # 食い込みが続く区間ごとに、いちばん深い点をひとつ示す
+                if runs and k - runs[-1][-1] <= 3:
+                    runs[-1].append(k)
+                else:
+                    runs.append([k])
+            best = [min(r_, key=lambda k: D[k]) for r_ in runs]
+            print('ROPE %s × %s: 点 %4d（間引き後 %3d）  すき間 最小 %.1fmm  食い込み %d か所 %s' % (
+                _nm, _tn, len(D), len(_P), D.min() * 1000, len(runs),
+                ['%.1fmm @(%.3f, %.3f, %.3f) %s 長さ %.0fmm' % (D[k] * 1000, *_Q[k], _mn[hit[k][2]], len(r_) * 2) for k, r_ in zip(best, runs)][:8]))
 
 # =====================================================================
 # 書き出しと確認用のレンダリング
@@ -910,6 +1206,8 @@ if OUT:
         objs[_n]['pivot'] = gl(PIVOT); objs[_n]['axis'] = gl(M_UP)
     objs['Jib']['pivot'] = gl(J_TACK); objs['Jib']['axis'] = gl(J_L)
     objs['Rudder']['pivot'] = gl(RUD_AX0); objs['Rudder']['axis'] = gl(T_UP)
+    # エクステンション: 継ぎ目（舵と一緒に動く）、この形（デッキに寝かせた姿）での向き、スキッパーが握る手の位置
+    objs['Ext']['joint'] = gl(EXT_J); objs['Ext']['rest'] = gl(EXT_DIR); objs['Ext']['hand'] = gl(EXT_HAND)
     objs['Centreboard']['pivot'] = gl(CB_PIVOT); objs['Centreboard']['axis'] = gl(PORT)
     objs['Mainsheet']['parts'] = [x for a, b in SHEET_PARTS for q in (a, b) for x in gl(q)]   # 4本 ×（艇の側の端, ブームの側の端）
     objs['Mainsheet']['radius'] = float(R_MAIN)
@@ -941,7 +1239,15 @@ if RENDER and FACING:
         nt.links.new(geo.outputs['Backfacing'], mix.inputs[0]); nt.links.new(mix.outputs[0], em.inputs[0]); nt.links.new(em.outputs[0], out.inputs[0])
 if RENDER:
     import render as RD
+    from mathutils import Vector
     os.makedirs(RENDER, exist_ok=True)
+    # 乗員を乗せた姿（--crew）か、艇だけの姿かを選ぶ。乗せるときは、エクステンションをスキッパーの手へ向ける
+    objs['Crew' if not CREW else 'Idle'].hide_render = True
+    if NOSAILS:
+        objs['Main'].hide_render = objs['Jib'].hide_render = True
+    if CREW:
+        objs['Ext'].rotation_mode = 'QUATERNION'
+        objs['Ext'].rotation_quaternion = Vector(EXT_DIR).rotation_difference(Vector(EXT_HAND - EXT_J))
     cam, sun = RD.setup()
     views = {
         'q34': dict(target=(2.3, 0, 0.6), az=140, el=22, dist=7.0, lens=50),
@@ -965,6 +1271,22 @@ if RENDER:
         'stern': dict(target=(0.2, 0, 0.42), az=8, el=8, dist=3.0, lens=50),
         'under': dict(target=(2.35, 0, 0.3), az=100, el=-35, dist=8.0, lens=50),
         'under2': dict(target=(2.35, 0, 0.3), az=-70, el=-30, dist=8.0, lens=50),
+        'crew1': dict(target=(2.2, 0.9 * W, 0.8), az=180 - 42 * W, el=10, dist=5.2, lens=50),      # 風上の前から（トップページの止まった画面に近い向き）
+        'crew2': dict(target=(2.2, 0.9 * W, 0.8), az=180 - 140 * W, el=14, dist=5.2, lens=50),     # 風上の後ろから
+        'crew3': dict(target=(2.2, 0.6 * W, 0.8), az=180, el=6, dist=5.5, lens=50),                # 船首の前から
+        'crew4': dict(target=(2.2, 0.6 * W, 0.7), az=180 - 90 * W, el=55, dist=5.0, lens=50),      # 風上の上から
+        'helm1': dict(target=(1.9, 0.5 * W, 0.7), az=180 + 55 * W, el=22, dist=2.6, lens=35),      # 風下の前から、スキッパーの手元と足元
+        'helm2': dict(target=(1.9, 0.6 * W, 0.8), az=180 - 150 * W, el=25, dist=2.4, lens=35),     # 風上の後ろから
+        'helm3': dict(target=(1.95, 0.25 * W, 0.35), az=180 + 80 * W, el=38, dist=2.3, lens=35),    # 風下の上から、スキッパーの足元とロープ（--nosails で）
+        'helm4': dict(target=(1.9, 0.3 * W, 0.4), az=180 + 150 * W, el=30, dist=2.2, lens=35),     # 風下の後ろの上から
+        'wall': dict(target=(2.2, 0.35 * W, 0.4), az=180 + 100 * W, el=30, dist=1.3, lens=35),     # 風上のタンクの壁（ジブシートの上り下り）
+        'wall2': dict(target=(2.2, -0.35 * W, 0.4), az=180 - 100 * W, el=30, dist=1.3, lens=35),   # 風下のタンクの壁
+        'crew5': dict(target=(2.55, 1.6 * W, 0.95), az=180 - 60 * W, el=30, dist=2.3, lens=35),    # クルーの手元
+        'lap': dict(target=(2.55, 1.45 * W, 0.85), az=180 - 25 * W, el=40, dist=1.6, lens=35),      # クルーのお腹と腿（ジブシートの余りの通り道）を船首の側から
+        'lap2': dict(target=(2.55, 1.45 * W, 0.85), az=180 - 120 * W, el=35, dist=1.6, lens=35),    # 同じ所を風上の後ろから
+        'gun': dict(target=(2.48, 0.66 * W, 0.50), az=180 - 55 * W, el=52, dist=1.5, lens=35),      # 余りがガンネルを越えてデッキを横切る所（風上の前の上から。--nosails で）
+        'trav': dict(target=(1.62, 0.06 * W, 0.38), az=180 - 140 * W, el=35, dist=0.9, lens=35),    # トラベラーの台を越えるメインシートの手元（艇だけのとき）
+        'case': dict(target=(2.11, 0, 0.3), az=10, el=45, dist=1.1, lens=35),                       # ケースをまたぐジブシート（艇だけのとき）
         'dbg4': dict(target=(0.02, 0.60, 0.575), az=6, el=6, dist=0.45, lens=50),
         'dbg5': dict(target=(2.76, 0.02, 0.39), az=55, el=38, dist=0.32, lens=50),
         'dbg1': dict(target=(0.05, 0.38, 0.6), az=40, el=40, dist=0.6, lens=50),

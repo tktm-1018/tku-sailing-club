@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>470級ヨット 3D確認用</title>
-  <meta name="claude:search" content="470級ヨットの立体モデルを回して見るための確認用ページ。ドラッグで回転し、ボタンで全体・左舷・右舷・船首・船尾・真上・船の中・シート・船底の視点へ移る。帆を外す、水面を出す、風を入れる、ブームと舵を動かす、ができる。和紙色の背景に、白い船体と帆、色つきのロープを描いた3Dモデルビューア。">
+  <meta name="claude:search" content="470級ヨットの立体モデルを回して見るための確認用ページ。ドラッグで回転し、ボタンで全体・左舷・右舷・船首・船尾・真上・船の中・シート・船底の視点へ移る。乗員の人形を乗せ降ろしする、帆を外す、水面を出す、風を入れる、ブームと舵を動かす、ができる。和紙色の背景に、白い船体と帆、色つきのロープを描いた3Dモデルビューア。">
   <style>
     html, body { margin: 0; height: 100%; background: #f1ead8; font-family: "Noto Sans JP", system-ui, sans-serif; color: #15171b; overflow: hidden; }
     canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
@@ -38,6 +38,7 @@
     <button id="ropes">シート</button>
     <button id="under">船底</button>
     <span class="sep"></span>
+    <button id="crew" aria-pressed="true">乗員</button>
     <button id="sails" aria-pressed="false">帆を外す</button>
     <button id="water" aria-pressed="false">水面</button>
     <button id="wind" aria-pressed="false">風を入れる</button>

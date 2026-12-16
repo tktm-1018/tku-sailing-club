@@ -58,12 +58,16 @@ class Mesh:
         """2本の点列 A, B（同じ点数）の間を帯で張る"""
         return self.grid(np.stack([np.asarray(A, float), np.asarray(B, float)], 0), mat, flip=flip, close_v=close)
 
-    def tube(self, path, r, mat, sides=6, caps=True, closed=False, up=(0, 0, 1), squash=1.0):
-        """点列に沿った筒（ロープ・ワイヤー・パイプ）。r は数か点ごとの配列。squash: 断面の2本目の軸の比"""
+    def tube(self, path, r, mat, sides=6, caps=True, closed=False, up=(0, 0, 1), squash=1.0, even=False):
+        """点列に沿った筒（ロープ・ワイヤー・パイプ）。r は数か点ごとの配列。squash: 断面の2本目の軸の比。
+        even=True: 点の間隔がふぞろいでも、輪を折れ目の二等分の向きに置く（間引いた点列のとき）"""
         P = np.asarray(path, float)
         n = len(P)
         r = np.broadcast_to(np.asarray(r, float), (n,))
         T = np.gradient(P, axis=0)
+        if even and not closed and n > 2:
+            D = np.diff(P, axis=0); D /= np.maximum(np.linalg.norm(D, axis=1, keepdims=True), 1e-12)
+            T = np.vstack([D[:1], D[:-1] + D[1:], D[-1:]])
         if closed:
             T[0] = P[1] - P[-1]; T[-1] = P[0] - P[-2]
         T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-12)
@@ -266,6 +270,82 @@ def catmull(P, n_per=8, closed=False):
             out.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3))
     if not closed:
         out.append(P[-1])
+    return np.array(out)
+
+
+def catmull_c(P, step=0.004, alpha=0.5):
+    """点列を通るなめらかな線（求心 Catmull-Rom）。点の間隔がふぞろいでも、外へふくらんだり輪になったりしない。
+    step: たどるきざみ（点と点のあいだを、長さに合わせて分ける）"""
+    P = np.asarray(P, float)
+    Q = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]])
+    out = []
+    for i in range(len(Q) - 3):
+        p0, p1, p2, p3 = Q[i:i + 4]
+        t0 = 0.0
+        t1 = t0 + max(np.linalg.norm(p1 - p0), 1e-9) ** alpha
+        t2 = t1 + max(np.linalg.norm(p2 - p1), 1e-9) ** alpha
+        t3 = t2 + max(np.linalg.norm(p3 - p2), 1e-9) ** alpha
+        n = max(int(math.ceil(np.linalg.norm(p2 - p1) / step)), 2)
+        for k in range(n):
+            t = t1 + (t2 - t1) * k / n
+            a1 = (t1 - t) / (t1 - t0) * p0 + (t - t0) / (t1 - t0) * p1
+            a2 = (t2 - t) / (t2 - t1) * p1 + (t - t1) / (t2 - t1) * p2
+            a3 = (t3 - t) / (t3 - t2) * p2 + (t - t2) / (t3 - t2) * p3
+            b1 = (t2 - t) / (t2 - t0) * a1 + (t - t0) / (t2 - t0) * a2
+            b2 = (t3 - t) / (t3 - t1) * a2 + (t - t1) / (t3 - t1) * a3
+            out.append((t2 - t) / (t2 - t1) * b1 + (t - t1) / (t2 - t1) * b2)
+    out.append(P[-1])
+    return np.array(out)
+
+
+def simplify(P, tol):
+    """折れ線から、なくても形が tol より変わらない点を除く（Ramer-Douglas-Peucker）。まっすぐな所は点が減り、曲がる所は残る"""
+    P = np.asarray(P, float)
+    keep = np.zeros(len(P), bool); keep[0] = keep[-1] = True
+    stack = [(0, len(P) - 1)]
+    while stack:
+        i, j = stack.pop()
+        if j - i < 2:
+            continue
+        a, b = P[i], P[j]
+        ab = b - a; ln = np.dot(ab, ab)
+        Q = P[i + 1:j] - a
+        if ln < 1e-18:
+            d = np.linalg.norm(Q, axis=1)
+        else:
+            d = np.linalg.norm(Q - np.outer(np.clip(Q @ ab / ln, 0, 1), ab), axis=1)
+        k = int(np.argmax(d))
+        if d[k] > tol:
+            m = i + 1 + k
+            keep[m] = True
+            stack.append((i, m)); stack.append((m, j))
+    return P[keep]
+
+
+def catenary(A, B, slack=1.05, n=12):
+    """A から B へ、長さが まっすぐの slack 倍のロープが重さでたれる形（懸垂線）。n+1 点を返す（両端を含む）"""
+    A = np.asarray(A, float); B = np.asarray(B, float)
+    d = B - A
+    h = math.hypot(d[0], d[1]); v = d[2]
+    Ls = slack * np.linalg.norm(d)
+    if h < 1e-6 or Ls <= math.hypot(h, v) * (1 + 1e-9):
+        return np.array([A + d * k / n for k in range(n + 1)])
+    k_ = math.sqrt(Ls * Ls - v * v) / h          # = sinh(u) / u,  u = h / (2a)
+    lo, hi = 1e-6, 50.0
+    for _ in range(80):
+        u = (lo + hi) / 2
+        if math.sinh(u) / u < k_:
+            lo = u
+        else:
+            hi = u
+    a = h / (2 * u)
+    x0 = h / 2 - a * math.atanh(v / Ls)          # いちばん低い所（A からの水平の距離）
+    out = []
+    for i in range(n + 1):
+        x = h * i / n
+        z = A[2] + a * (math.cosh((x - x0) / a) - math.cosh(x0 / a))
+        out.append((A[0] + d[0] * i / n, A[1] + d[1] * i / n, z))
+    out[-1] = tuple(B)
     return np.array(out)
 
 

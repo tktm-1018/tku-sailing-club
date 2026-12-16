@@ -72,7 +72,8 @@ function pivotOf(extras) {
 
 /**
  * @param {string} modelUrl  models/dinghy470.model.js の URL（GLB を base64 で1つ書き出す JS モジュール）
- * @returns {Promise<object>} root（艇の全体）, meta, meshes（{ mesh, part, kind, slot }。kind = paint / metal / sail / mask）, pivots, textures(), setBoom/setRudder/setBoard, flutter
+ * @returns {Promise<object>} root（艇の全体）, meta, meshes（{ mesh, part, kind, slot }。kind = paint / metal / skin / sail / mask）, pivots, textures(),
+ *   setBoom/setRudder/setBoard, setCrew（乗員の人形を見せる・隠す）, flutter
  */
 export async function loadDinghy470(modelUrl) {
   // モデルは JS モジュールとして読む（fetch や WebAssembly を使わないので、制限の厳しい表示環境でも読める）
@@ -90,15 +91,17 @@ export async function loadDinghy470(modelUrl) {
   for (const need of ['Boat', 'Boom', 'Main', 'Jib', 'Rudder', 'Centreboard', 'Mainsheet']) {
     if (!parts[need] || !parts[need].list.length) throw new Error('dinghy470: 部品がありません: ' + need);
   }
-  const kindOf = (m) => (m.material.name.startsWith('sail_') ? 'sail' : m.material.name === 'metal' ? 'metal' : m.material.name === 'mask' ? 'mask' : 'paint');
+  // 材質の名前から、面の種類を決める。skin = 乗員の顔と手（版画の見え方で、肌だけを紙の色に塗るために分けてある）
+  const kindOf = (m) => (m.material.name.startsWith('sail_') ? 'sail' : ['metal', 'mask', 'skin'].includes(m.material.name) ? m.material.name : 'paint');
   const meshes = [];
   for (const [part, { list }] of Object.entries(parts)) {
     for (const mesh of list) { bake(mesh); mesh.name = `${part}:${mesh.material.name}`; meshes.push({ mesh, part, kind: kindOf(mesh), slot: mesh.material.name }); }
   }
 
+  const hasCrew = !!(parts.Crew && parts.Crew.list.length);
   const bx = parts.Boat.extras, meta = {
     lee: bx.lee, length: bx.length, waterline: bx.waterline, boomAngle: bx.boomAngle,
-    mastFoot: new Vector3().fromArray(bx.mast, 0), mastUp: new Vector3().fromArray(bx.mast, 3),
+    mastFoot: new Vector3().fromArray(bx.mast, 0), mastUp: new Vector3().fromArray(bx.mast, 3), hasCrew,
   };
   const root = new Group();
   root.name = 'Dinghy470';
@@ -114,6 +117,40 @@ export async function loadDinghy470(modelUrl) {
   parts.Rudder.list.forEach(pivots.rudder.userData.hang);
   parts.Centreboard.list.forEach(pivots.board.userData.hang);
   root.add(pivots.boom, pivots.jib, pivots.rudder, pivots.board);
+
+  // 乗員: スキッパーとクルーの人形と、人形が持つロープ・トラピーズ（Crew）。乗員がいないときだけ見せるロープ（Idle ＝ 風上のトラピーズ、
+  // メインシートの手元、ジブシートのクリートのあいだ）と入れかえる
+  const crew = new Group(), idle = new Group();
+  crew.name = 'Crew'; idle.name = 'Idle';
+  if (hasCrew) parts.Crew.list.forEach((m) => crew.add(m));
+  if (parts.Idle) parts.Idle.list.forEach((m) => idle.add(m));
+  root.add(crew, idle);
+  // ティラーのエクステンション: 継ぎ目は舵と一緒に動く。乗員がいるときはスキッパーの手へ向け、いないときはデッキに寝かせた向きのまま舵と一緒に回す
+  let ext = null;
+  if (parts.Ext && parts.Ext.list.length) {
+    const ex = parts.Ext.extras, g = new Group();
+    g.name = 'Ext';
+    g.position.fromArray(ex.joint);
+    parts.Ext.list.forEach((m) => { m.position.copy(g.position).negate(); g.add(m); });
+    root.add(g);
+    ext = { g, joint: g.position.clone(), rest: new Vector3().fromArray(ex.rest).normalize(), hand: new Vector3().fromArray(ex.hand) };
+  }
+  let crewOn = hasCrew;
+  const _j = new Vector3(), _e = new Vector3();
+  function placeExt() {
+    if (!ext) return;
+    _j.copy(ext.joint).sub(pivots.rudder.position).applyQuaternion(pivots.rudder.quaternion).add(pivots.rudder.position);
+    ext.g.position.copy(_j);
+    if (crewOn) ext.g.quaternion.setFromUnitVectors(ext.rest, _e.subVectors(ext.hand, _j).normalize());
+    else ext.g.quaternion.copy(pivots.rudder.quaternion);
+  }
+  /** 乗員の人形を見せる（true）・隠す（false）。人形のないモデルでは何もしない */
+  function setCrew(on) {
+    crewOn = !!on && hasCrew;
+    crew.visible = crewOn; idle.visible = !crewOn;
+    placeExt();
+  }
+  setCrew(crewOn);
 
   // メインシートのうち、車とブームのあいだを行き来する4本は、ブームが動くと長さと向きが変わる。
   // 書き出した形（止まった姿）は使わず、端と端を結ぶ細い筒を毎回置き直す
@@ -181,10 +218,11 @@ export async function loadDinghy470(modelUrl) {
   }
 
   return {
-    root, meta, meshes, pivots, textures, flutter, setBoom,
+    root, meta, meshes, pivots, textures, flutter, setBoom, setCrew,
     getBoom: () => boomAngle,
-    /** 舵の角度（rad、正 = 舵の後ろの縁が右舷へ） */
-    setRudder: (a) => pivots.rudder.userData.turn(-a),
+    getCrew: () => crewOn,
+    /** 舵の角度（rad、正 = 舵の後ろの縁が右舷へ）。エクステンションの継ぎ目も一緒に動く */
+    setRudder: (a) => { pivots.rudder.userData.turn(-a); placeExt(); },
     /** センターボードを後ろへ跳ね上げる角度（rad、0 = いっぱいに下ろした状態） */
     setBoard: (a) => pivots.board.userData.turn(a),
   };

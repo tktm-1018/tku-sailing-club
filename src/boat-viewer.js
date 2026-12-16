@@ -37,7 +37,7 @@ controls.enableDamping = true; controls.minDistance = 0.35; controls.maxDistance
 controls.zoomToCursor = true;                                          // 指した所へ向かって拡大する
 
 let boat = null, lid = null, fly = null, dirty = true, wind = q.has('wind'), t = 0, last = performance.now();
-let boomDeg = 9, rudderDeg = 0;
+let boomDeg = 9, rudderDeg = 0, widthBoat = 3, widthCrew = 3;
 const CENTRE = new Vector3(2.3, 3.0, 0), SIZE = new Vector3(5, 8, 3), _tg = new Vector3();
 const TAN = Math.tan(15 * Math.PI / 180);
 // 全体が画面に入る距離（下の操作の帯と上の説明に隠れないぶんだけを使う）
@@ -68,7 +68,10 @@ const VIEWS = {
   top: () => (tall() ? { th: -90, ph: 89, r: Math.max(11, fitLen(3.0, true)), tg: new Vector3(2.35, 0.5, 0.1) }
     : { th: 0, ph: 89, r: Math.max(11, fitLen(3.0, false)), tg: new Vector3(2.35, 0.5, 0.1) }),
   cockpit: () => ({ th: -128, ph: 40, r: Math.max(5.6, fitLen(1.85, false)), tg: new Vector3(1.75, 0.3, 0.05) }),
-  ropes: () => ({ th: -165, ph: 20, r: Math.max(2.6, fitLen(0.95, false)), tg: new Vector3(2.15, 0.62, 0.05) }),
+  // シート: 乗員がいるときは、スキッパーの背中に隠れないよう、左舷の斜め後ろの上から見る（舵とメインシートを持つ手、クルーの持つジブシートまで入る）
+  ropes: () => (boat && boat.getCrew()
+    ? { th: -122, ph: 40, r: Math.max(3.9, fitLen(1.3, false)), tg: new Vector3(2.2, 0.55, -0.35) }
+    : { th: -165, ph: 20, r: Math.max(2.6, fitLen(0.95, false)), tg: new Vector3(2.15, 0.62, 0.05) }),
   under: () => ({ th: 160, ph: -28, r: Math.max(8, fitLen(2.9, false)), tg: new Vector3(2.35, -0.3, 0) }),
 };
 function view(spec, ms = 700) {
@@ -97,7 +100,7 @@ function materials(tex) {
   const metal = new MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 1 });
   const sail = (map, side) => new MeshStandardMaterial({ map, roughness: 0.82, metalness: 0, side });
   return {
-    paint, metal,
+    paint, metal, skin: paint,                                                  // 乗員の顔と手も、頂点の色のまま塗る
     sail_main_s: sail(tex.sail_main_s, FrontSide), sail_main_p: sail(tex.sail_main_p, FrontSide), sail_jib: sail(tex.sail_jib, DoubleSide),
     mask: new MeshBasicMaterial({ colorWrite: false, side: DoubleSide }),      // 水面を船の中に描かないための見えないふた（奥行きだけ書く）
   };
@@ -129,6 +132,12 @@ function setSails(show) {
   press('sails', !show); renderer.shadowMap.needsUpdate = true; dirty = true;
 }
 function setWater(on) { water.visible = on; if (lid) lid.visible = on; press('water', on); dirty = true; }
+// 乗員の人形（スキッパーとクルー）を乗せる・降ろす。乗せると、トラピーズに出たクルーのぶんだけ横幅が広がるので、映す範囲も合わせる
+function setCrew(on) {
+  boat.setCrew(on);
+  SIZE.z = boat.getCrew() ? widthCrew : widthBoat;
+  press('crew', boat.getCrew()); renderer.shadowMap.needsUpdate = true; dirty = true;
+}
 function setWind(on) { wind = on; press('wind', on); pose(); }
 
 loadDinghy470(new URL('models/dinghy470.model.js', document.baseURI).href).then((d) => {
@@ -139,8 +148,16 @@ loadDinghy470(new URL('models/dinghy470.model.js', document.baseURI).href).then(
     if (e.kind === 'mask') { e.mesh.renderOrder = 1; e.mesh.visible = false; lid = e.mesh; } else e.mesh.castShadow = e.mesh.receiveShadow = true;
   });
   scene.add(d.root);
-  const box = new Box3().setFromObject(d.root);
+  // 映す範囲: 見る中心は艇だけの大きさから決める（乗員を乗せ降ろししても動かない）。横幅は、乗員がいるときは乗員まで入る幅にする
+  d.setCrew(false);
+  d.root.updateMatrixWorld(true);
+  const box = new Box3(), all = new Box3();
+  d.root.traverseVisible((o) => { if (o.isMesh && o.visible) box.expandByObject(o); });
   box.getCenter(CENTRE); box.getSize(SIZE);
+  all.setFromObject(d.root);
+  widthBoat = SIZE.z; widthCrew = 2 * Math.max(CENTRE.z - all.min.z, all.max.z - CENTRE.z);
+  if (!d.meta.hasCrew) $('crew').hidden = true;
+  setCrew(!q.has('nocrew'));
   water.position.set(CENTRE.x, d.meta.waterline, CENTRE.z);
   boomDeg = q.has('boom') ? +q.get('boom') : Math.round(d.meta.boomAngle * 180 / Math.PI);
   $('boom').value = boomDeg;
@@ -155,11 +172,12 @@ loadDinghy470(new URL('models/dinghy470.model.js', document.baseURI).href).then(
       tg: q.has('tx') ? new Vector3(+q.get('tx'), +q.get('ty'), +q.get('tz')) : b.tg }, 0);
   } else view('home', 0);
   $('msg').textContent = '';
-  window.__boat = { ready: true, dinghy: d, camera, controls, renderer, scene, view, mats, setSails, setWater, setWind };
+  window.__boat = { ready: true, dinghy: d, camera, controls, renderer, scene, view, mats, setSails, setWater, setWind, setCrew };
 }).catch((e) => { console.error(e); $('msg').textContent = 'モデルを読み込めませんでした'; });
 
 for (const id of Object.keys(VIEWS)) $(id).onclick = () => { if (boat) view(id); };
 $('sails').onclick = () => { if (boat) setSails($('sails').getAttribute('aria-pressed') === 'true'); };
+$('crew').onclick = () => { if (boat) setCrew(!boat.getCrew()); };
 $('water').onclick = () => setWater(!water.visible);
 $('wind').onclick = () => { if (boat) setWind(!wind); };
 $('boom').oninput = (e) => { boomDeg = +e.target.value; pose(); };

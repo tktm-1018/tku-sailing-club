@@ -474,6 +474,7 @@ function makeBoat(model) {
 
 // ---- 一から起こした470級（models/dinghy470.model.js。形は tools/boat3d、読み込みと動かし方は src/dinghy470.js） ----
 // 版画の見え方: 塗装の面は、頂点の色を版画の色（白・薄藍・縹・藍・墨）に置き換えて3段階に塗る。金属（マスト・ブーム・ワイヤー・金具）は墨一色。
+// 乗員の人形（スキッパーとクルー）も同じ塗り方で、服は藍・縹・墨、肌（顔と手）だけは紙の色。canvas に data-crew="off" と書くと人形を乗せない。
 // 帆は版画用の絵（墨の縁取り、藍の級章、墨の番号）。実写の見え方: live3d.js の材質と、写真のような色の帆の絵。
 // 艇の座標は「船尾が原点、基準線が高さ0」なので、海の上で艇を回す中心（船尾から DINGHY_X）と喫水線を原点に合わせて置く。
 // 船首は、これまでの艇と同じ位置（+2.07）に来る
@@ -519,6 +520,7 @@ void main() {
 function makeDinghy(d, tex) {
   const boat = new Group(), LM = liveBoatMaterials(), looks = { swap: [], printOnly: [] };
   const paint = printPaint(), ink = new MeshBasicMaterial({ color: C.sumi }), shell = inkShell(0.02, 0.006);
+  const skin = toon(C.paper.clone());                   // 乗員の顔と手は、紙の色に墨の輪郭
   // 水よけの見えないふた: コックピットの床は喫水線より低いので、そのままだと海の面が船の中に描かれる。色は描かず奥行きだけ書く板を、
   // 艇のあと・海の前に描く（海の renderOrder は 2）
   const lid = new MeshBasicMaterial({ colorWrite: false, side: DoubleSide });
@@ -531,7 +533,7 @@ function makeDinghy(d, tex) {
       looks.swap.push([mesh, mesh.material, LM.sail(tex.live[slot] || null, side)]);
       continue;
     }
-    mesh.material = kind === 'metal' ? ink : paint;
+    mesh.material = kind === 'metal' ? ink : kind === 'skin' ? skin : paint;
     looks.swap.push([mesh, mesh.material, kind === 'metal' ? LM.metal : LM.paint]);
     if (!mesh.geometry.attributes.onormal) outlineNormals(mesh.geometry);
     const ol = new Mesh(mesh.geometry, shell);          // 部品の子にするので、ブームや舵と一緒に動く
@@ -620,7 +622,7 @@ export function initHero3D(canvas, { onReady, onLook } = {}) {
   modelTexUrl = modelUrl.replace(/\.model\.js$/, '.jpg');
   const boatReady = /dinghy470\.model\.js/.test(modelUrl)
     ? Promise.all([loadDinghy470(modelUrl), loadDinghyTextures(modelUrl, 'print'), loadDinghyTextures(modelUrl)])
-      .then(([d, print, live]) => makeDinghy(d, { print, live }))
+      .then(([d, print, live]) => { d.setCrew(canvas.dataset.crew !== 'off'); return makeDinghy(d, { print, live }); })
     : loadModel(modelUrl).then(makeBoat);
   boatReady.then((b) => {
     while (b.children.length) boat.add(b.children[0]);

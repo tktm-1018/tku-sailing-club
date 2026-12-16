@@ -1,6 +1,7 @@
 // 470級ヨットの立体モデル（build.py が書き出した GLB）を、サイトで読む形に詰める。
 // 実行: NODE_PATH=<node_modules> node tools/boat3d/pack.mjs <入力.glb> <出力.model.js>
-//   ・帆のほかの面は、材質の色を頂点の色へ移し、材質を「塗装 paint」「金属 metal」の2つにまとめる（描く回数を減らす）
+//   ・帆のほかの面は、材質の色を頂点の色へ移し、材質を「塗装 paint」「金属 metal」「肌 skin」の3つにまとめる（描く回数を減らす）。
+//     肌（乗員の顔と手）を分けるのは、版画の見え方で肌だけを紙の色に塗るため
 //   ・位置は16ビット、法線と色は8ビット、帆の絵の座標は12ビットに丸める（位置の丸めは約0.1mm）
 //   ・絵（帆の PNG）は入れない。回す中心・軸・メインシートの端は、部品の extras に入っている
 //   ・材質 mask の板（水よけの見えないふた）は、そのまま通す
@@ -22,6 +23,7 @@ const root = doc.getRoot(), buffer = root.listBuffers()[0];
 
 const paint = doc.createMaterial('paint').setRoughnessFactor(0.5).setMetallicFactor(0).setDoubleSided(false);
 const metal = doc.createMaterial('metal').setRoughnessFactor(0.35).setMetallicFactor(1).setDoubleSided(false);
+const skin = doc.createMaterial('skin').setRoughnessFactor(0.7).setMetallicFactor(0).setDoubleSided(false);
 const before = { prims: 0, verts: 0, tris: 0 }, colours = {};
 for (const mesh of root.listMeshes()) {
   for (const prim of mesh.listPrimitives()) {
@@ -34,7 +36,7 @@ for (const mesh of root.listMeshes()) {
     const arr = new Uint8Array(n * 4);
     for (let i = 0; i < n; i++) arr.set([c[0], c[1], c[2], 255], i * 4);
     prim.setAttribute('COLOR_0', doc.createAccessor().setType('VEC4').setNormalized(true).setArray(arr).setBuffer(buffer));
-    prim.setMaterial(METAL.has(name) ? metal : paint);
+    prim.setMaterial(METAL.has(name) ? metal : name === 'skin' ? skin : paint);
   }
 }
 await doc.transform(
