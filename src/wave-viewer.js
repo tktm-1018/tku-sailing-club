@@ -5,6 +5,7 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { makeGreatWave3D } from './wave3d.js';
+import { makeWaveFx } from './wave-fx.js';
 
 const q = new URLSearchParams(location.hash.slice(1));
 const canvas = document.getElementById('c');
@@ -17,7 +18,7 @@ scene.background = new Color('#f1ead8');
 const camera = new PerspectiveCamera(26, 1, 0.5, 400);
 // 原画とぴったり重なる視点は、波の足元と同じ海面の高さにある（だから足元は水平な平面になり、波は床にまっすぐ立つ）。
 // カメラは足元の中心のまわりを回り、波全体が画面の中央に来るように「映す範囲」だけを上へずらす（MID = 画面中央に置く高さ）
-const CANON = [0, 0, 46], TARGET = new Vector3(0, 0, 0), MID = 8.4;
+const CANON = [0, 0, 46], TARGET = new Vector3(0, 0, 0), MID = 10.2;
 camera.position.set(...CANON);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true; controls.target.copy(TARGET);
@@ -29,7 +30,8 @@ grid.material.transparent = true; grid.material.depthWrite = false;
 scene.add(grid);
 
 const $ = (id) => document.getElementById(id);
-let playing = !q.has('still'), t = 0, last = performance.now(), wave = null, overlay = null, fly = null;
+let playing = !q.has('still'), t = 0, last = performance.now(), wave = null, fx = null, overlay = null, fly = null;
+let fixedT = q.has('t') ? +q.get('t') : null;                       // 確認用: 動きを決まった時刻で止めて見る
 const showGrid = !q.has('nogrid'), _v = new Vector3(), _tg = new Vector3();
 
 // カメラの位置は「足元の中心から見た向き（左右 th・上下 ph）と距離 r」で決める。ボタンでの移動は、この3つを別々に補間して回り込む
@@ -64,6 +66,7 @@ function setPlaying(on) {
 
 makeGreatWave3D({ canon: CANON }).then((w) => {
   wave = w; scene.add(w);
+  fx = makeWaveFx(w); scene.add(fx);                                 // 振り抜きに合わせて現れる水の帯としぶき
   if (String(w.userData.meta.canon) !== String(CANON)) console.warn('この立体は別の視点用に作られています', w.userData.meta.canon);
   const [sw] = w.userData.size, m = w.userData.meta;
   const tex = new TextureLoader().load(new URL('media/ukiyoe/wave-scan.jpg', document.baseURI).href);
@@ -75,7 +78,7 @@ makeGreatWave3D({ canon: CANON }).then((w) => {
   if (q.has('yaw') || q.has('pitch')) view(+q.get('yaw') || 0, +q.get('pitch') || 0, +q.get('dist') || 46, 0);
   if (q.has('ov')) setOverlay(+q.get('ov'));
   if (q.has('ident')) w.userData.uniforms.uIdent.value = +q.get('ident');
-  window.__wave = { wave, camera, renderer, scene, controls, view, setOverlay, setPlaying, grid, canon: CANON, ready: true };
+  window.__wave = { wave, fx, camera, renderer, scene, controls, view, setOverlay, setPlaying, grid, canon: CANON, ready: true, setT(x) { fixedT = x; } };
 });
 
 $('play').onclick = () => setPlaying(!playing);
@@ -104,6 +107,7 @@ async function selfCheck() {
   // 描画: 動きを止め、補間と紙の粒を切り、背景を原画に無い色にする
   const keep = { playing, bg: scene.background.clone(), ov: overlay.material.opacity, pr: renderer.getPixelRatio() };
   setPlaying(false); setOverlay(0); grid.visible = false; scene.background.setRGB(1, 0, 1, SRGBColorSpace);   // 格子は次のコマで元に戻る
+  if (fx) fx.visible = false;                                         // 水の帯としぶきも同じ（次のコマで元に戻る）
   wave.userData.exact(true);
   renderer.setPixelRatio(1); renderer.setSize(W, H, false);
   const cam = new PerspectiveCamera(), C = new Vector3(...CANON), n = 1, D = C.z;
@@ -143,7 +147,8 @@ function applyShift(force) {
   camera.setViewOffset(innerWidth, innerHeight, 0, -px, innerWidth, innerHeight);
 }
 function resize() {
-  const w = innerWidth, h = innerHeight, half = Math.max(10.4, 18.6 / (w / h));       // 画面の縦半分に映る高さ（距離46のとき）
+  // 画面の縦半分に映る高さ（距離46のとき）。大波のまわりを走る水の帯と流線まで入るよう、波そのものより一回り広く取る
+  const w = innerWidth, h = innerHeight, half = Math.max(13.4, 23.6 / (w / h));
   renderer.setSize(w, h, false); camera.aspect = w / h;
   camera.fov = 2 * Math.atan(half / 46) * 180 / Math.PI;
   shiftK = MID / (2 * half);
@@ -160,7 +165,12 @@ function frame(now) {
     place(s, _tg.lerpVectors(fly.tg, TARGET, e));
     if (k >= 1) fly = null;
   }
-  if (wave) wave.userData.update(t + 4, false);
+  if (wave) {
+    const tt = fixedT == null ? t + 4 : fixedT;
+    wave.userData.update(tt, false);
+    fx.userData.setView(renderer.domElement.height, camera.fov);
+    fx.userData.update(tt, false);
+  }
   controls.update();
   applyShift(false);
   // 床の格子は、真横（床と同じ高さ）から見ると1本の線に重なるので、見下ろす角度が付くにつれて現れる

@@ -6,6 +6,7 @@ import {
   Vector2, Vector3, Vector4, Color, BackSide, RepeatWrapping, ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter,
   RGBAFormat, UnsignedByteType, MeshStandardMaterial, DoubleSide, Points, Group, FramebufferTexture,
 } from 'three';
+import { WAVE_DEFORM } from './wave3d.js';
 
 // ---- 共通のGLSL ----
 export const LIVE_GLSL = `
@@ -534,28 +535,7 @@ function makeLiveWave(wave, shared) {
 
 // ---- 波頭のしぶきと霧: 泡の殻の縁（厚みがゼロに閉じる所）から粒を飛ばす。粒は大波と同じ「原画の上の位置＋奥行き」で動かすので、
 // 大波のうねりにそのまま付いていく。粒の位置は毎コマGPUで時刻から直接決める（CPUでは何も更新しない） ----
-// 大波の骨組みの動き。wave3d.js の頂点シェーダーと同じ式（向こうを変えたら、ここも合わせる）
-const WAVE_DEFORM = `
-  vec2 rotW(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
-  vec3 waveDeform(vec2 t, float z, float T, float move) {
-    float ph = T * 0.9, surge = sin(ph), cph = sin(ph - 0.6);
-    float hgt = 1.0 - smoothstep(150.0, 1400.0, t.y);
-    vec2 d = vec2(0.0);
-    d.y -= hgt * hgt * 55.0 * surge;
-    d.x += hgt * 60.0 * surge;
-    vec2 C = vec2(1712.0, 840.0), r = t - C;
-    float dist = length(r);
-    float wc = smoothstep(1252.0, 1702.0, t.x) * (1.0 - smoothstep(700.0, 1150.0, t.y));
-    float curl = wc * smoothstep(60.0, 600.0, dist);
-    d += rotW(r, curl * 0.13 * cph) - r;
-    d.y += hgt * (1.0 - wc) * 12.0 * sin(t.x * 0.012 + t.y * 0.004 - T * 3.0);
-    float fin = wc * smoothstep(250.0, 700.0, dist);
-    d += fin * 14.0 * vec2(sin(t.y * 0.05 + T * 4.0), cos(t.x * 0.045 + T * 3.3));
-    float wf = (1.0 - smoothstep(632.0, 1012.0, t.x)) * smoothstep(650.0, 1000.0, t.y) * (1.0 - smoothstep(1040.0, 1190.0, t.y));
-    d.y += wf * 14.0 * sin(T * 1.3 + t.x * 0.01);
-    float zz = z * (1.0 + move * 0.10 * wc * cph) + move * (curl * 0.7 * cph + hgt * 0.35 * surge + fin * 0.22 * sin(t.x * 0.03 + T * 3.7));
-    return vec3(t + d * move, zz);
-  }`;
+// 大波の骨組みの動きは wave3d.js の WAVE_DEFORM（大波の面と同じ式）
 
 function makeLiveSpray(wave, shared, mobile) {
   const { uniforms, meta, live } = wave.userData, { D } = live;

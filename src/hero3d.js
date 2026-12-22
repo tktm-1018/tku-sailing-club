@@ -9,6 +9,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { makeGreatWave3D } from './wave3d.js';
+import { makeWaveFx } from './wave-fx.js';
 import { makeLiveKit, liveBoatMaterials } from './live3d.js';
 import { loadDinghy470, loadDinghyTextures, outlineNormals } from './dinghy470.js';
 
@@ -642,11 +643,52 @@ export function initHero3D(canvas, { onReady, onLook } = {}) {
     .then((w) => {
       // スクロールでカメラが艇の横へ回ると大波は画面の外に出るので、そのあいだは描かない（形を包む球が入っているので判定は安全）
       w.traverse((o) => { if (o.isMesh) o.frustumCulled = true; });
-      const sp = makeWaveSpray(w); greatWave.add(w, sp); greatWave.userData = { wave: w, spray: sp };
+      // fx = 大波の一振りに合わせて現れる水の帯と弾けるしぶき（版画の見え方のときだけ）
+      const sp = makeWaveSpray(w), fx = makeWaveFx(w, { mobile: isMobile });
+      if (canvas.dataset.clear) fx.userData.clear = { camera, rects: textRects };
+      greatWave.add(w, sp, fx); greatWave.userData = { wave: w, spray: sp, fx };
       attachLiveWave(); applyLook();
     })
     .catch((e) => { console.warn('wave model', e); })
     .finally(() => { waveDone = true; });
+  // 水の帯に横切らせない文字（canvas の data-clear に書いたセレクタの要素。見出しなど）が、いま画面で占めている範囲を、1字ずつの
+  // 長方形 [左, 下, 右, 上]（画面の端を -1〜1 とする座標）で返す。文字の節を1つずつ測るので、文字を1字ずつ包む仕掛け（SplitText）に
+  // 組み替えられたあとでも、文字そのものの範囲になる。行の箱は字の見える所より上下に広い（書体の上下の余白を含む）ので、
+  // 実際に墨が乗る高さ（measureText の actualBoundingBox）まで詰める。見えていない（消えた・隠れた）文字は数えない
+  const _range = document.createRange(), _ink = new Map(), _pen = document.createElement('canvas').getContext('2d');
+  function inkOf(node) {                                              // その字の墨が、行の箱の高さのどこからどこまでに乗るか（0 = 上端、1 = 下端）
+    const cs = getComputedStyle(node.parentElement), text = cs.textTransform === 'uppercase' ? node.nodeValue.toUpperCase() : node.nodeValue;
+    const font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, key = font + '|' + text;
+    let v = _ink.get(key);
+    if (!v) {
+      _pen.font = font;
+      const m = _pen.measureText(text), h = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
+      v = h > 0 && m.actualBoundingBoxAscent + m.actualBoundingBoxDescent > 0
+        ? [(m.fontBoundingBoxAscent - m.actualBoundingBoxAscent) / h, (m.fontBoundingBoxAscent + m.actualBoundingBoxDescent) / h] : [0, 1];
+      if (_ink.size > 400) _ink.clear();
+      if (!document.fonts || document.fonts.status === 'loaded') _ink.set(key, v);     // 書体を読み込んでいる途中の値は覚えない
+    }
+    return v;
+  }
+  function textRects() {
+    const c = canvas.getBoundingClientRect(), out = [], M = Math.max(12, c.height * 0.02);
+    if (c.width < 1 || c.height < 1) return out;
+    for (const el of document.querySelectorAll(canvas.dataset.clear)) {
+      if (el.checkVisibility && !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true })) continue;
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        if (!n.nodeValue.trim()) continue;
+        const [i0, i1] = inkOf(n);
+        _range.selectNodeContents(n);
+        for (const r of _range.getClientRects()) {
+          if (r.width < 1 || r.height < 1) continue;
+          const t = r.top + r.height * i0, b = r.top + r.height * i1;
+          out.push([(r.left - M - c.left) / c.width * 2 - 1, 1 - (b + M - c.top) / c.height * 2, (r.right + M - c.left) / c.width * 2 - 1, 1 - (t - M - c.top) / c.height * 2]);
+        }
+      }
+    }
+    return out;
+  }
   // 大波の置き方（横長 / 縦長の画面）: 艇の後ろへ back、右へ side、大きさ scale。sink は足元を海面の下へ沈める深さ
   // （うねりの谷でも底が見えない深さ）。camDist・camY は、止まっているときのカメラの位置（下のカメラの式で、スクロール0・揺れ0のとき）。
   // 大波の「原画どおりに見える視点」をそこに合わせるので、止まっているときは原画のまま、カメラが動くと立体として見える
@@ -691,6 +733,7 @@ export function initHero3D(canvas, { onReady, onLook } = {}) {
     const gwl = greatWave.userData;
     if (gwl.live) gwl.live.setLive(live);
     if (gwl.spray) gwl.spray.visible = !live;
+    if (gwl.fx) gwl.fx.userData.setOn(!live);
     if (gwl.mist) gwl.mist.visible = live;
     const lk = boat.userData.looks;
     if (lk) {
@@ -854,6 +897,8 @@ export function initHero3D(canvas, { onReady, onLook } = {}) {
       gw.wave.userData.uniforms.uCanon.value.set(0, (wp.camY + wp.sink) / wp.scale, Math.hypot(rx, rz) / wp.scale);
       gw.wave.userData.update(time, reduce);
       gw.spray.userData.update(time, reduce);
+      gw.fx.userData.setView(renderer.domElement.height, camera.fov, wp.sink / wp.scale);
+      gw.fx.userData.update(time, reduce);
     }
     fuji.position.copy(bd).multiplyScalar(-190).addScaledVector(br, narrow ? -18 : -40);
     fuji.position.y = 2;

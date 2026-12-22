@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>北斎の大波 3D確認用</title>
+  <meta name="claude:search" content="北斎の版画の大波を一から起こした立体モデルを、単体で回して確かめるためのページ。ドラッグで回転し、ボタンで正面・左右・真横・上・後ろへ移れて、原画を重ねたり、原画の版と1画素ずつ比べる検査を走らせたりできる。約4秒ごとに波が溜めてから振り抜かれ、浮世絵の絵柄の水の帯・墨の流線・しぶきが波に沿って走る。和紙色の背景に藍と白で描いた3Dビューア。">
   <style>
     html, body { margin: 0; height: 100%; background: #f1ead8; font-family: "Noto Sans JP", system-ui, sans-serif; color: #15171b; overflow: hidden; }
     canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
@@ -22,7 +23,7 @@
 </head>
 <body>
   <canvas id="c"></canvas>
-  <p class="hint">ドラッグで回転・ピンチ/ホイールで拡大。「原画と重ねる」は正面の視点で原画の写しを上に重ねます。「ズレを検査」はこの端末の描画を原画の版と1画素ずつ比べます</p>
+  <p class="hint">約4秒ごとに、溜めてから一気に振り抜きます（「速さ」を下げるとコマ送りで見られます）。ドラッグで回転・ピンチ/ホイールで拡大。「原画と重ねる」は正面の視点で原画の写しを上に重ねます。「ズレを検査」はこの端末の描画を原画の版と1画素ずつ比べます</p>
   <div class="bar">
     <button id="play">一時停止</button>
     <button id="home">正面</button>
