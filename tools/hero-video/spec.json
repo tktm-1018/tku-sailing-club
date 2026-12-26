@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "blueprint": {
+    "id": "generic",
+    "selection_reason": "No template covers a silent background plate that brings one supplied artwork to life in its own drawn style. The free film fits: one place (the supplied scene image), one subject (the great wave), a structure written for the ask. Closest template was folded-brochure-world; not used because the print must stay a flat print and never open into a real place."
+  },
+  "brief": {
+    "objective": "A silent moving background for the first screen of a university sailing club's website. The great wave of a Japanese woodblock print comes alive in its own drawn style, gathers itself and strikes once, flinging one great arc of water, then returns to rest. Key message: the power of the sea, told in the print's own drawing.",
+    "audience": "Students deciding whether to join the sailing club, seeing the club's home page for the first time on a laptop or a phone.",
+    "placement": "Full-width background of a web page's first screen, muted and looping, with a headline and buttons laid over the left half; glanced at without sound while reading.",
+    "subject": "The supplied scene image: an existing woodblock-print-style seascape made for the site from Hokusai's public-domain Great Wave. A great wave with claw-shaped foam stands in the right half, a patterned deep-blue sea runs along the bottom third, pale sky with flat cream mist bands fills the rest. It holds no people, boats or lettering.",
+    "verified_claims": [],
+    "call_to_action": "none"
+  },
+  "output": {
+    "engine": "seedance",
+    "aspect_ratio": "16:9",
+    "duration_seconds": 10,
+    "resolution": "720p"
+  },
+  "visual_direction": {
+    "concept": "The still print itself comes alive as hand-drawn animation, seen from one fixed frame. For three seconds it only breathes: swells roll, the great wave on the right draws back and coils. Then it strikes once: the crest springs up and lunges to the right, its foam claws rake forward, and a broad ribbon of water whips off the crest in one great circular arc above and in front of the wave. The ribbon is drawn exactly like the print's own water: dark indigo outline, flat bands of deep blue and pale blue, a row of curled white foam claws along its outer edge. It bursts into round droplets and curls of foam, they rain into the sea, and the wave settles back into the exact pose of the print. The feeling is one clean, powerful stroke, then calm.",
+    "setting": "The place is the supplied scene image, kept as it is and filling the frame edge to edge. Right half: the great wave, its cream-white back sloping up from the left, its hollow deep-blue face striped with lighter blue and dotted white, its crest breaking into curled claw-shaped foam fingers that reach to the right. Bottom third: a deep-blue sea with long pale stripes, white dots and cream foam crests. Everything else: pale grey-blue sky fading to cream, crossed by flat cream mist bands. A woodblock print brought to life as hand-drawn animation: flat colour areas, thin dark outlines, paper grain.",
+    "look": "Only the print's own flat colours in every frame: cream paper white, pale blue-grey, mid blue, deep Prussian blue, thin dark indigo outlines, with the paper's grain showing through. Water stays drawn: every swell, claw, ribbon and droplet is an outlined shape with a flat fill, redrawn from pose to pose like hand-drawn animation. Colour stays even across the frame, with no shadows and no shine.",
+    "continuity": "One fixed frame for the whole film. The horizon, the sky and its mist bands, the size and place of the great wave and the pattern of the sea stay where the scene image has them. All large motion stays in the right half of the frame; the left half holds only slow swells and still sky. The film ends on the same picture it began with."
+  },
+  "storyboard": [
+    {
+      "id": "breathe",
+      "start_ms": 0,
+      "end_ms": 3000,
+      "intention": "Hook: the familiar still print is alive, and the great wave is gathering itself for something.",
+      "framing": "Wide, level, straight-on view of the whole printed scene exactly as in the scene image, edge to edge: great wave in the right half, sea along the bottom third, sky above.",
+      "action": "The film opens on the scene image exactly as it is. The sea's striped swells roll slowly from left to right and its white dots drift with them. The great wave breathes in: its body sinks a little and leans back to the left as water climbs its blue face, and its foam claws curl tighter, a few round droplets hanging off their tips. End state: the wave is drawn back and coiled, ready to strike.",
+      "camera_movement": "Locked-off. The frame does not move.",
+      "lighting": "Flat woodblock-print colour with no light source and no shadows, even across the frame and the same in every frame.",
+      "reference_ids": [
+        "print"
+      ],
+      "dialogue": "",
+      "transition": "continuous"
+    },
+    {
+      "id": "strike",
+      "start_ms": 3000,
+      "end_ms": 7000,
+      "intention": "Payoff: one powerful stroke of water, drawn in the print's own style.",
+      "framing": "The same wide, level, straight-on view; the great wave and the sky above it in the right half carry the action.",
+      "action": "The wave strikes. Its crest springs up and lunges to the right, the foam claws rake forward and down, and a broad ribbon of water whips off the crest and sweeps once in a great circular arc above and in front of the wave. The ribbon is drawn like the print's water: dark indigo outline, flat bands of deep blue and pale blue, curled white foam claws along its outer edge. It stays in the right half of the frame. End state: the arc has closed into a full loop and the ribbon bursts into round droplets and curls of foam around the crest.",
+      "camera_movement": "Locked-off. The frame does not move.",
+      "lighting": "Flat woodblock-print colour with no light source and no shadows, even across the frame and the same in every frame.",
+      "reference_ids": [
+        "print"
+      ],
+      "dialogue": "",
+      "transition": "continuous"
+    },
+    {
+      "id": "settle",
+      "start_ms": 7000,
+      "end_ms": 10000,
+      "intention": "Close: calm returns and the picture is the print again, so the film can begin again.",
+      "framing": "The same wide, level, straight-on view of the whole printed scene, edge to edge.",
+      "action": "The droplets and curls of foam rain down into the sea and are gone. The great wave rolls back up and settles into exactly the pose it has in the scene image, its claws opening again, while the swells keep rolling slowly from left to right. End state: the picture matches the first frame of the film, and holds.",
+      "camera_movement": "Locked-off. The frame does not move.",
+      "lighting": "Flat woodblock-print colour with no light source and no shadows, even across the frame and the same in every frame.",
+      "reference_ids": [
+        "print"
+      ],
+      "dialogue": "",
+      "transition": "continuous"
+    }
+  ],
+  "reference_images": [
+    {
+      "id": "print",
+      "role": "scene",
+      "subject_kind": "real",
+      "description": "A woodblock-print-style seascape in 16:9, the film's place and its first frame. Right half: Hokusai's great wave, a cream-white back sloping up from the left, a hollow deep-blue face with lighter stripes and white dots, a crest breaking into curled claw-shaped foam fingers reaching right. Bottom third: deep-blue sea with long pale stripes, white dots and cream foam crests. The rest: pale grey-blue sky with flat cream mist bands.",
+      "preserve_details": [
+        "Place and size of the great wave in the right half of the frame",
+        "Curled claw-shaped white foam fingers with pale blue tips along the crest",
+        "Deep-blue hollow wave face with lighter blue stripes and white dots",
+        "Thin dark indigo outline along the wave's back and around the foam",
+        "Pale grey-blue sky fading to cream, with flat cream mist bands",
+        "Deep-blue sea with long pale stripes, white dots and cream foam crests in the bottom third",
+        "Height of the horizon and the calm, empty left half",
+        "Flat woodblock colours and visible paper grain"
+      ],
+      "source": {
+        "kind": "canva_asset",
+        "asset_id": "MAHezbNKgbo"
+      }
+    }
+  ],
+  "audio": {
+    "mode": "none",
+    "music": "none",
+    "ambience": "none"
+  },
+  "constraints": [
+    "One fixed frame from the first frame to the last: the camera never moves, zooms or cuts.",
+    "All large motion stays in the right half of the frame; the left half holds only slow swells and still sky.",
+    "Only the scene image's own colours and drawing: flat fills, thin dark indigo outlines, paper grain.",
+    "The picture holds only sea, wave, spray and sky: no lettering, seals, borders, people, boats or birds.",
+    "Silent film: no music, no sound effects, no voice.",
+    "The last frame matches the first frame."
+  ],
+  "assumptions": [
+    "Ten seconds and 16:9 chosen for a looping background on a desktop web page.",
+    "The supplied scene image is the film's first frame and its place in every beat.",
+    "The striking motion (a coiled wind-up, one fast arc of water, a calm return) is an original design; nothing but the supplied print is taken as a source."
+  ]
+}

@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Shippori+Mincho+B1:wght@800&display=swap" rel="stylesheet">
   <link rel="modulepreload" href="js/hero3d.min.js">
   <link rel="modulepreload" href="js/motion.min.js">
-  <script>document.documentElement.classList.add(matchMedia('(prefers-reduced-motion: reduce)').matches ? 'no-motion' : 'js');</script>
+  <script>document.documentElement.classList.add(matchMedia('(prefers-reduced-motion: reduce)').matches ? 'no-motion' : 'js'); if (/[?&]hero=video(&|$)/.test(location.search)) document.documentElement.classList.add('hero-video');</script>
   <style>
     /* ===== 色は藍・墨・白（＋紙の地色）だけ ===== */
     :root {
@@ -100,6 +100,21 @@
     .hero-look button { min-width: 62px; min-height: 40px; padding: 0 14px; border: 0; background: none; font: 800 13px/1 var(--mincho); letter-spacing: .2em; text-indent: .2em; color: var(--sumi); cursor: pointer; transition: background .25s, color .25s; }
     .hero-look button + button { border-left: 2px solid var(--sumi); }
     .hero-look button[aria-pressed="true"] { background: var(--ai); color: var(--white); }
+    /* 動画の背景（html.hero-video のときだけ。3Dの代わりに、北斎の大波の動画を流す）。枠は16:9のまま画面をおおい、右寄せ・縦は60%の位置 */
+    html.hero-video .hero { background-image: none; }
+    html.hero-video .hero canvas { display: none; }
+    .hero-film { position: absolute; right: 0; top: 60%; translate: 0 -60%; width: 100%; width: max(100%, max(100svh, 640px) * 16 / 9); aspect-ratio: 16 / 9; opacity: 0; transition: opacity 1.2s ease; transform: scale(var(--film-zoom, 1)); transform-origin: 78% 58%; pointer-events: none; }
+    .hero.ready .hero-film { opacity: 1; }
+    .hero-film video { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .hero-film video::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }
+    /* 動画の上に重ねるヨット（3Dの艇を切り出した止め絵）。動画の枠に対する位置で置き、ゆっくり揺らす */
+    .hero-film img { position: absolute; left: 61.9%; top: 28.43%; width: 21.77%; height: auto; transform-origin: 46% 92%; animation: film-boat 6.4s ease-in-out infinite; }
+    @keyframes film-boat { 0%, 100% { transform: translate(0, .9%) rotate(1.4deg); } 50% { transform: translate(.3%, -1.1%) rotate(-1.2deg); } }
+    .hero-film.still img { animation: none; }
+    /* 縦長の画面では、動画を下の帯にして大波をまるごと見せる（上の縁は紙の色へぼかす） */
+    @media (max-aspect-ratio: 4/5) {
+      .hero-film { top: auto; bottom: 0; translate: none; width: auto; height: 66svh; transform-origin: 72% 60%; -webkit-mask-image: linear-gradient(180deg, transparent 2%, #000 34%); mask-image: linear-gradient(180deg, transparent 2%, #000 34%); }
+    }
 
     /* ===== Marquee（青海波の帯） ===== */
     .marquee { overflow: hidden; padding: 18px 0; background: var(--ai) var(--seig-ai); background-size: 40px 20px; border-bottom: 3px solid var(--sumi); }
@@ -278,6 +293,7 @@
       .hero-scroll { display: none; }
       .hero.live::after { background: linear-gradient(180deg, rgba(4, 10, 22, .78) 0%, rgba(4, 10, 22, .64) 40%, rgba(4, 10, 22, .28) 56%, rgba(4, 10, 22, 0) 66%); }
       .hero-look { right: 24px; bottom: 164px; }
+      .hero-film img { left: 62.6%; top: auto; bottom: 156px; width: 17.2%; } /* 下のボタンにかからない高さで、少し小さく */
       .hero-look button { min-height: 44px; }
       .timeline { grid-template-columns: 1fr 1fr; }
       .access-map { min-height: 300px; }
@@ -567,11 +583,12 @@
   <script type="module">
     const hero = document.querySelector('.hero');
     const canvas = document.getElementById('hero3d');
+    const film = document.documentElement.classList.contains('hero-video'); // 動画の背景で見せる試作（?hero=video）
     let scene3d = null;
     // 読み込みに失敗しても幕が残らないようにする
     const safety = setTimeout(() => document.documentElement.classList.add('no-motion'), 4000);
     import('./js/motion.min.js')
-      .then(({ initMotion }) => { clearTimeout(safety); initMotion({ onHeroProgress: (p) => scene3d && scene3d.setProgress(p) }); })
+      .then(({ initMotion }) => { clearTimeout(safety); initMotion({ onHeroProgress: (p) => { if (film) hero.style.setProperty('--film-zoom', (1 + 0.12 * p).toFixed(4)); else if (scene3d) scene3d.setProgress(p); } }); })
       .catch(() => { clearTimeout(safety); document.documentElement.classList.add('no-motion'); });
     const start = () => import('./js/hero3d.min.js')
       .then(({ initHero3D }) => {
@@ -587,7 +604,33 @@
         lookUi.hidden = false; onLook(scene3d.getLook());
       })
       .catch(() => {});
-    if ('requestIdleCallback' in window) requestIdleCallback(start, { timeout: 1200 }); else setTimeout(start, 300);
+    // 動画の背景: 止め絵を先に出し、再生できる端末では音なしで繰り返す（動きを減らす設定・通信量の節約中は止め絵のまま）
+    const startFilm = () => {
+      const box = document.createElement('div'), v = document.createElement('video');
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches || !!(navigator.connection && navigator.connection.saveData);
+      box.className = still ? 'hero-film still' : 'hero-film'; box.setAttribute('aria-hidden', 'true');
+      v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.tabIndex = -1;
+      v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('disablepictureinpicture', ''); v.setAttribute('disableremoteplayback', '');
+      v.poster = 'media/hero-video/great-wave.jpg'; v.preload = still ? 'none' : 'auto';
+      if (!still) v.src = 'media/hero-video/great-wave.mp4';
+      const boat = new Image(); boat.alt = ''; boat.src = 'media/hero-video/boat.webp';
+      box.append(v, boat); canvas.after(box);
+      // 止め絵とヨットの絵が読めてから見せる
+      const seen = (src) => new Promise((done) => { const i = new Image(); i.onload = i.onerror = done; i.src = src; });
+      Promise.all([seen(v.poster), seen(boat.src)]).then(() => hero.classList.add('ready'));
+      if (still) return;
+      // 画面に見えている間だけ再生する
+      let inView = true;
+      const sync = () => { if (inView && !document.hidden) v.play().catch(() => {}); else v.pause(); };
+      // そのままでは流せない置き場所（途中からの読み出しに応じないサーバーなど）では、ファイルを丸ごと読んでから再生する
+      v.addEventListener('error', () => {
+        fetch(v.currentSrc || v.src).then((r) => r.ok ? r.blob() : Promise.reject()).then((b) => { v.src = URL.createObjectURL(b); sync(); }).catch(() => {});
+      }, { once: true });
+      new IntersectionObserver(([e]) => { inView = e.isIntersecting; sync(); }).observe(hero);
+      document.addEventListener('visibilitychange', sync);
+    };
+    if (film) startFilm();
+    else if ('requestIdleCallback' in window) requestIdleCallback(start, { timeout: 1200 }); else setTimeout(start, 300);
   </script>
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script>if (window.lucide) lucide.createIcons();</script>
