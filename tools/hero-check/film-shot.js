@@ -1,6 +1,6 @@
 // node film-shot.js url out.png W H [waitSeconds] [scrollFraction] : the hero with the video background (?hero=video), as a screenshot plus the video's state.
 // env REDUCE=1 (reduced motion), DSF, TEXT=0 hides the page text, SAVEDATA=1 pretends the data-saver setting is on,
-//     MOBILE=1 (touch + mobile viewport), FULL=1 (no clip to the first screen)
+//     MOBILE=1 (touch + mobile viewport), FULL=1 (no clip to the first screen), SEEK=seconds (pause the video at that time of the loop)
 // scrollFraction: how far through the pinned hero to scroll (0..1), applied after the wait.
 // Uses the real Chrome (H.264). Prints one JSON line: ready, video state, the film box, console errors.
 const { chromium } = require('playwright-core');
@@ -23,6 +23,17 @@ const fs = require('fs');
   if (scroll !== '') {
     await p.evaluate((f) => { const hero = document.querySelector('.hero'); const span = hero.offsetHeight * 1.3; window.scrollTo(0, span * f); }, +scroll);
     await p.waitForTimeout(1500);
+  }
+  if (process.env.SEEK !== undefined) { // stop the video at this time (seconds into the loop) so a given moment can be looked at
+    // (the file is re-read into memory first: a plain local server cannot serve part of a file, and then the browser cannot jump within it)
+    await p.evaluate(async (t) => {
+      const v = document.querySelector('.hero-film video'); if (!v) return;
+      v.pause(); v.loop = false;
+      v.src = URL.createObjectURL(await (await fetch(v.currentSrc)).blob());
+      await new Promise((done) => { v.addEventListener('loadeddata', done, { once: true }); v.load(); });
+      await new Promise((done) => { v.addEventListener('seeked', () => requestAnimationFrame(() => requestAnimationFrame(done)), { once: true }); v.currentTime = t; });
+    }, +process.env.SEEK);
+    await p.waitForTimeout(300);
   }
   if (process.env.TEXT === '0') await p.addStyleTag({ content: '.hero-content,.header,.hero-scroll,.hero-shout,.curtain,.progress,.cursor,.float-cta{visibility:hidden!important}.hero::after{display:none!important}' });
   const state = await p.evaluate(() => {
