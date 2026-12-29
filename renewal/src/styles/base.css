@@ -1,0 +1,51 @@
+/* 土台: uberdesigner「Deep End」。色・書体・余白・動きを引き継ぎ、和文を足した。 */
+:root {
+  --chalk: #f6f3ea; --paper: #fffdf8; --ink: #012d19; --accent: #02a95c; --accent-deep: #018747;
+  --tea: #c3f0b9; --clay: #87290f; --ghost: #cfd6c8; --mute: #55645a;
+  --rail: 48px;
+  --pad: clamp(20px, 4vw, 64px);
+  --jp: 'Zen Kaku Gothic New', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Noto Sans JP', sans-serif;
+  --display: 'Big Shoulders Display', 'Arial Narrow', Impact, var(--jp);
+  --sans: 'Schibsted Grotesk', var(--jp);
+  --marker: 'Yusei Magic', cursive;
+  --mono: 'Space Mono', var(--jp);
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; }
+html { color-scheme: light; }
+body {
+  background: var(--paper); color: var(--ink); font: 500 16px/1.8 var(--sans);
+  overflow-x: clip; -webkit-font-smoothing: antialiased; line-break: strict; font-feature-settings: 'palt';
+}
+::selection { background: var(--tea); color: var(--ink); }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+ul, ol { list-style: none; margin: 0; padding: 0; }
+h1, h2, h3, p, figure { margin: 0; }
+h1, h2, h3 { word-break: auto-phrase; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.on-green :focus-visible, .dy__head :focus-visible { outline-color: var(--ink); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.page { padding-left: var(--rail); }
+.band { padding: clamp(80px, 11vw, 180px) var(--pad); position: relative; }
+
+.scribble {
+  font: 400 clamp(26px, 3.6vw, 54px)/1.1 var(--marker); color: var(--accent);
+  transform: rotate(-6deg); display: inline-block; white-space: nowrap; letter-spacing: 0; text-transform: none;
+}
+.scribble--light { color: var(--tea); }
+
+.pill {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 0 20px; border-radius: 999px;
+  font: 700 15px/1 var(--sans); white-space: nowrap; background: var(--paper); color: var(--ink);
+  box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 8px 24px -12px rgba(0,0,0,.25);
+  transition: transform .5s var(--ease), background .3s, color .3s;
+}
+.pill:hover { transform: translateY(-2px); }
+.pill--accent { background: var(--accent-deep); color: #fff; }
+.pill--accent:hover { background: var(--ink); color: var(--paper); }
+.media { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+@media (max-width: 760px) { :root { --rail: 0px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

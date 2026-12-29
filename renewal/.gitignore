@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-preview/
+uberdesigner/
+# Drive から来た写真。公開リポジトリに載せてよいと確認できるまで入れない（scripts/make_images.py で作れる）
+public/img/2336.webp
+public/img/2342.webp
+public/img/2344.webp
+public/img/2357.webp

@@ -1,0 +1,11 @@
+/* 配布元は @fontsource。ライセンス（SIL OFL）は public/fonts に同梱。日本語は scripts/make_fonts.py で使う文字だけにしている。 */
+@font-face { font-family: 'Big Shoulders Display'; font-weight: 800; font-display: swap; src: url(/fonts/big-shoulders-display-latin-800.woff2) format('woff2'); }
+@font-face { font-family: 'Big Shoulders Display'; font-weight: 900; font-display: swap; src: url(/fonts/big-shoulders-display-latin-900.woff2) format('woff2'); }
+@font-face { font-family: 'Schibsted Grotesk'; font-weight: 500; font-display: swap; src: url(/fonts/schibsted-grotesk-latin-500.woff2) format('woff2'); }
+@font-face { font-family: 'Schibsted Grotesk'; font-weight: 800; font-display: swap; src: url(/fonts/schibsted-grotesk-latin-800.woff2) format('woff2'); }
+@font-face { font-family: 'Space Mono'; font-weight: 400; font-display: swap; src: url(/fonts/space-mono-latin-400.woff2) format('woff2'); }
+@font-face { font-family: 'Space Mono'; font-weight: 700; font-display: swap; src: url(/fonts/space-mono-latin-700.woff2) format('woff2'); }
+@font-face { font-family: 'Zen Kaku Gothic New'; font-weight: 500; font-display: swap; src: url(/fonts/zen-kaku-gothic-new-500.woff2) format('woff2'); }
+@font-face { font-family: 'Zen Kaku Gothic New'; font-weight: 700; font-display: swap; src: url(/fonts/zen-kaku-gothic-new-700.woff2) format('woff2'); }
+@font-face { font-family: 'Zen Kaku Gothic New'; font-weight: 900; font-display: swap; src: url(/fonts/zen-kaku-gothic-new-900.woff2) format('woff2'); }
+@font-face { font-family: 'Yusei Magic'; font-weight: 400; font-display: swap; src: url(/fonts/yusei-magic-400.woff2) format('woff2'); }

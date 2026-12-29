@@ -1,0 +1,51 @@
+.cl { background: var(--chalk); }
+.cl__h { font: 900 clamp(38px, 8vw, 144px)/1.14 var(--sans); letter-spacing: -.045em; }
+.cl__mask { display: block; overflow: hidden; }
+.cl__in { display: block; }
+.cl__in.is-accent { color: var(--accent); }
+.cl__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: clamp(30px, 6vw, 120px); margin-top: clamp(50px, 6vw, 100px); }
+.cl__aside { position: sticky; top: 110px; align-self: start; max-width: 420px; }
+.cl__img { height: auto; aspect-ratio: 4/3; border-radius: 6px; }
+.cl__p { margin-top: 14px; color: var(--mute); }
+.cl__lists { display: flex; flex-direction: column; gap: clamp(40px, 5vw, 72px); }
+.cl__label { padding-bottom: 12px; margin-bottom: 16px; border-bottom: 2px solid var(--ink); font: 700 15px/1.2 var(--sans); }
+.cl__item { font: 900 clamp(32px, 4.4vw, 72px)/1.2 var(--sans); letter-spacing: -.04em; transition: color .3s, translate .6s var(--ease); width: fit-content; }
+.cl__item:hover { color: var(--accent); translate: 14px 0; }
+.cl__note { margin-top: 10px; color: var(--mute); }
+.cl__note a { color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 5px; white-space: nowrap; }
+
+.fq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: clamp(30px, 6vw, 120px); padding-top: clamp(80px, 10vw, 160px); }
+.fq__title { font: 900 clamp(30px, 3.8vw, 64px)/1.2 var(--sans); letter-spacing: -.04em; }
+.fq details { border-top: 2px solid var(--ink); }
+.fq details:last-child { border-bottom: 2px solid var(--ink); }
+.fq summary { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 20px 0; cursor: pointer; list-style: none; font: 900 clamp(18px, 1.7vw, 26px)/1.4 var(--sans); letter-spacing: -.02em; transition: color .3s; }
+.fq summary::-webkit-details-marker { display: none; }
+.fq summary:hover { color: var(--accent-deep); }
+.fq summary i { flex: none; width: 20px; height: 20px; background: linear-gradient(currentColor 0 0) center/100% 3px no-repeat, linear-gradient(currentColor 0 0) center/3px 100% no-repeat; transition: rotate .5s var(--ease); }
+.fq details[open] summary i { rotate: 45deg; }
+.fq details p { padding: 0 40px 24px 0; max-width: 42em; }
+
+.ff { --lift: 0; border-radius: 0 0 calc(var(--lift) * 50%) calc(var(--lift) * 50%) / 0 0 calc(var(--lift) * 22vh) calc(var(--lift) * 22vh); background: var(--paper); overflow: hidden; z-index: 2; box-shadow: 0 50px 80px -40px rgba(0,0,0,.6); padding-bottom: clamp(120px, 16vw, 240px); }
+.ff__title { position: relative; width: fit-content; font: 900 clamp(76px, 15vw, 260px)/.8 var(--display); text-transform: uppercase; }
+.ff__mask { display: block; overflow: hidden; padding-top: .05em; }
+.ff__big { display: block; }
+.ff__title .scribble { position: absolute; right: -.4em; bottom: -1.05em; }
+.ff__grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: clamp(70px, 7vw, 110px); }
+.ff__item > * { display: block; width: 100%; aspect-ratio: 4/3; border-radius: 6px; overflow: hidden; }
+.ff__item img { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale .8s var(--ease); }
+.ff__item button:hover img { scale: 1.08; }
+.ff__item.is-you a { display: grid; place-items: center; text-align: center; background: var(--accent); color: var(--ink); font: 400 clamp(18px, 1.7vw, 28px)/1.2 var(--marker); transition: background .3s, color .3s; }
+.ff__item.is-you a:hover { background: var(--ink); color: var(--tea); }
+
+.lb { border: 0; padding: 0; background: none; max-width: none; max-height: none; width: min(94vw, 1280px); margin: auto; }
+.lb::backdrop { background: rgba(1,45,25,.92); }
+.lb img { display: block; margin: 0 auto; max-width: 100%; max-height: calc(100dvh - 120px); border-radius: 8px; }
+.lb__bar { display: flex; justify-content: center; gap: 8px; padding-top: 16px; }
+
+@media (max-width: 1000px) { .ff__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .cl__grid, .fq { grid-template-columns: minmax(0, 1fr); }
+  .cl__aside { position: static; }
+  .ff__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .ff__title .scribble { right: 0; }
+}

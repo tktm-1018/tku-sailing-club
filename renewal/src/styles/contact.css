@@ -1,0 +1,30 @@
+.ct { background: var(--chalk); }
+.ct__quote { background: var(--ink); color: var(--accent); text-align: center; overflow: hidden; z-index: 1; min-height: 100vh; margin-top: -30vh; padding-top: calc(30vh + clamp(80px, 11vw, 180px)); display: flex; align-items: center; justify-content: center; }
+.ct__q { font: 900 clamp(54px, 13.5vw, 250px)/1.1 var(--sans); letter-spacing: -.05em; white-space: nowrap; }
+.ct__mask { display: block; overflow: hidden; }
+.ct__in { display: block; transform-origin: left bottom; }
+.ct__main { padding-bottom: clamp(60px, 7vw, 110px); }
+.ct__say { font: 900 clamp(36px, 6.4vw, 116px)/1.25 var(--sans); letter-spacing: -.045em; }
+.ct__mail { position: relative; color: var(--accent-deep); white-space: nowrap; display: block; width: fit-content; font-weight: 800; }
+.ct__wave { position: absolute; left: 0; bottom: -.12em; width: 100%; height: .22em; overflow: visible; }
+.ct__wave path { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: round; }
+.ct__lead { margin-top: clamp(36px, 4vw, 60px); font-size: clamp(16px, 1.4vw, 20px); }
+.ct__btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.ct__btns .pill { min-height: 54px; padding: 0 28px; font-size: 16px; }
+.ct__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 30px; margin-top: clamp(60px, 7vw, 110px); }
+.ct__main > .ct__grid:first-child { margin-top: 0; }
+.ct__block { display: flex; flex-direction: column; gap: 2px; font-size: 15px; color: var(--mute); }
+.ct__block a { padding: 3px 0; }
+.ct__block a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.ct__label { font: 700 14px/1 var(--sans); color: var(--ink); margin-bottom: 10px; padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
+.ct__social { justify-self: end; text-align: right; }
+.ct__social a { display: block; font: 800 clamp(28px, 2.8vw, 44px)/1.2 var(--sans); letter-spacing: -.04em; transition: color .3s, translate .5s var(--ease); }
+.ct__social a:hover { color: var(--accent); translate: -10px 0; }
+.ct__strip { background: var(--accent); color: var(--ink); overflow: hidden; padding: 14px 0; }
+.ct__track { display: flex; width: max-content; will-change: transform; }
+.ct__track > span { display: inline-flex; align-items: center; gap: 18px; padding-right: 18px; white-space: nowrap; font: 900 clamp(30px, 4vw, 60px)/1 var(--display); text-transform: uppercase; }
+.ct__track .mark { width: .9em; height: .9em; color: var(--chalk); }
+.ct__track .mark__jib { fill: var(--ink); }
+.ct__legal { display: flex; justify-content: space-between; gap: 8px 20px; flex-wrap: wrap; padding-top: 22px; padding-bottom: 22px; font-size: 14px; line-height: 1.4; color: var(--mute); }
+@media (max-width: 900px) { .ct__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ct__social { justify-self: start; text-align: left; } }
+@media (max-width: 560px) { .ct__grid { grid-template-columns: minmax(0, 1fr); } }
