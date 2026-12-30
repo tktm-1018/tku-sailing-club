@@ -1,11 +1,11 @@
-.mf { position: relative; z-index: 2; background: var(--paper); border-radius: clamp(24px, 4vw, 56px) clamp(24px, 4vw, 56px) 0 0; box-shadow: 0 -40px 80px -40px rgba(1,45,25,.45); }
+.mf { position: relative; z-index: 2; background: var(--paper); border-radius: clamp(24px, 4vw, 56px) clamp(24px, 4vw, 56px) 0 0; box-shadow: 0 -40px 80px -40px rgba(6,28,66,.45); }
 .mf__intro { padding-bottom: clamp(30px, 4vw, 60px); }
 .mf__text { font: 900 clamp(32px, 5.4vw, 96px)/1.28 var(--sans); letter-spacing: -.035em; max-width: 14.5em; }
 .phrase { display: inline-block; white-space: nowrap; }
 .mf__stage { position: relative; height: 100svh; overflow: clip; background: var(--paper); }
 .mf__big { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; font: 900 clamp(90px, min(19vw, 34svh), 340px)/.82 var(--display); text-transform: uppercase; }
 .mf__big span:nth-child(2) { color: var(--accent); }
-.mf__card { position: absolute; left: 50%; top: 50%; border-radius: 8px; overflow: hidden; will-change: transform; backface-visibility: hidden; contain: layout paint; box-shadow: 0 30px 60px -28px rgba(1,45,25,.55); }
+.mf__card { position: absolute; left: 50%; top: 50%; border-radius: 8px; overflow: hidden; will-change: transform; backface-visibility: hidden; contain: layout paint; box-shadow: 0 30px 60px -28px rgba(6,28,66,.55); }
 .mf__shade { position: absolute; inset: 0; background: var(--ink); opacity: 0; pointer-events: none; }
 
 .mo { background: var(--paper); padding-top: clamp(60px, 8vw, 120px); }
@@ -15,7 +15,7 @@
 .mo__word { display: inline-block; }
 .mo__pill { display: inline-block; height: .72em; width: 0; border-radius: 999px; overflow: hidden; flex: none; }
 .mo__line:nth-child(2) .mo__word { color: var(--accent); }
-.mo__line:nth-child(4) .mo__word { color: var(--clay); }
+.mo__line:nth-child(4) .mo__word { color: var(--accent-deep); }
 .mo__feats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(28px, 4vw, 64px); margin-top: clamp(50px, 6vw, 90px); }
 .mo__feat { border-top: 2px solid var(--ink); padding-top: 18px; }
 .mo__feat h3 { font: 900 clamp(22px, 2vw, 32px)/1.35 var(--sans); letter-spacing: -.02em; word-break: auto-phrase; }

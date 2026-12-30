@@ -12,7 +12,7 @@ export default function Schedule() {
 
   useLayoutEffect(() => {
     const ctx = gsap.context(() => {
-      ScrollTrigger.create({ trigger: root.current, start: 'top 60px', end: 'bottom 60px', toggleClass: { targets: document.body, className: 'on-green' } });
+      ScrollTrigger.create({ trigger: root.current, start: 'top 60px', end: 'bottom 60px', toggleClass: { targets: document.body, className: 'on-accent' } });
       if (reduced) return;
       gsap.fromTo(root.current, { clipPath: 'inset(0% 26% 0% 26% round 50vh)' },
         { clipPath: 'inset(0% 0% 0% 0% round 0vh)', ease: 'none', scrollTrigger: { trigger: root.current, start: 'top bottom', end: 'top 10%', scrub: true } });

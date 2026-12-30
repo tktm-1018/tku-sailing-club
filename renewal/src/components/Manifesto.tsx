@@ -19,7 +19,7 @@ export default function Manifesto() {
 
   useLayoutEffect(() => {
     const ctx = gsap.context(() => {
-      const color = (_i: number, el: Element) => (el.classList.contains('is-accent') ? '#02a95c' : '#012d19');
+      const color = (_i: number, el: Element) => (el.classList.contains('is-accent') ? '#2b8cf0' : '#061c42');
       const cards = gsap.utils.toArray<HTMLElement>('.mf__card');
       const vw = () => (window.innerWidth / 100) * (window.innerWidth < 700 ? 0.55 : 1);
       const vh = () => window.innerHeight / 100;
@@ -28,7 +28,7 @@ export default function Manifesto() {
         cards.forEach((c, i) => gsap.set(c, { xPercent: -50, yPercent: -50, x: LAND[i].x * vw(), y: LAND[i].y * vh(), rotate: LAND[i].r }));
         return;
       }
-      gsap.fromTo('.mf__text .w', { color: '#cfd6c8' }, {
+      gsap.fromTo('.mf__text .w', { color: '#ccd6e3' }, {
         color, stagger: 0.1, ease: 'none',
         scrollTrigger: { trigger: '.mf__text', start: 'top 80%', end: 'bottom 45%', scrub: 0.6 },
       });

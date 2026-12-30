@@ -42,7 +42,7 @@ export default function Rail() {
       history.unshift(Math.max(idle, energy) * (reduced ? 1 : 0.55 + Math.random() * 0.45));
       history.length = 64;
       ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = '#012d19';
+      ctx.fillStyle = '#061c42';
       const step = h / history.length, mid = w / 2;
       history.forEach((a, i) => {
         const len = Math.max(1, a * (w * 0.42));

@@ -32,9 +32,9 @@ export default function App() {
         <Manifesto />
         <Mosaic />
         <Schedule />
-        <Seam color="#012d19" seed={3} />
+        <Seam color="#061c42" seed={3} />
         <Voices />
-        <Seam color="#f6f3ea" seed={11} />
+        <Seam color="#eaf2fb" seed={11} />
         <Club />
         <Log />
         <Contact />

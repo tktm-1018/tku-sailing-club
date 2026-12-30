@@ -19,13 +19,13 @@
 .ss__date { font: 700 clamp(15px, 1.25vw, 19px)/1.3 var(--sans); }
 .ss__session { font: 900 clamp(28px, 3vw, 50px)/1.1 var(--sans); letter-spacing: -.03em; }
 .ss__note { line-height: 1.5; }
-.ss__track { position: relative; display: block; height: 8px; border-radius: 9px; background: rgba(1,45,25,.18); }
+.ss__track { position: relative; display: block; height: 8px; border-radius: 9px; background: rgba(6,28,66,.18); }
 .ss__fill { position: absolute; top: 0; height: 100%; background: currentColor; transform-origin: left; border-radius: 9px; }
 .ss__axis { display: flex; justify-content: space-between; font-size: 14px; margin: 10px 0 0 auto; width: calc((100% - 72px) * .286); }
 @media (hover: hover) {
   .ss__row:hover { color: var(--paper); }
   .ss__row:hover::before { transform: scaleY(1); transform-origin: top; }
-  .ss__row:hover .ss__track { background: rgba(195,240,185,.22); }
+  .ss__row:hover .ss__track { background: rgba(191,227,255,.22); }
   .ss__row:hover .ss__fill { background: var(--tea); }
 }
 @media (max-width: 900px) {

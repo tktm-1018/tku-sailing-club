@@ -1,7 +1,7 @@
-/* 土台: uberdesigner「Deep End」。色・書体・余白・動きを引き継ぎ、和文を足した。 */
+/* 土台: uberdesigner「Deep End」。書体・余白・動きを引き継ぎ、和文を足した。色は青で統一。 */
 :root {
-  --chalk: #f6f3ea; --paper: #fffdf8; --ink: #012d19; --accent: #02a95c; --accent-deep: #018747;
-  --tea: #c3f0b9; --clay: #87290f; --ghost: #cfd6c8; --mute: #55645a;
+  --chalk: #eaf2fb; --paper: #fbfdff; --ink: #061c42; --accent: #2b8cf0; --accent-deep: #0b5ed0;
+  --tea: #bfe3ff; --ghost: #ccd6e3; --mute: #50607a;
   --rail: 48px;
   --pad: clamp(20px, 4vw, 64px);
   --jp: 'Zen Kaku Gothic New', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Noto Sans JP', sans-serif;
@@ -25,7 +25,7 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 h1, h2, h3, p, figure { margin: 0; }
 h1, h2, h3 { word-break: auto-phrase; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
-.on-green :focus-visible, .dy__head :focus-visible { outline-color: var(--ink); }
+.on-accent :focus-visible, .dy__head :focus-visible { outline-color: var(--ink); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .page { padding-left: var(--rail); }
 .band { padding: clamp(80px, 11vw, 180px) var(--pad); position: relative; }

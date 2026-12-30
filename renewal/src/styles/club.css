@@ -38,7 +38,7 @@
 .ff__item.is-you a:hover { background: var(--ink); color: var(--tea); }
 
 .lb { border: 0; padding: 0; background: none; max-width: none; max-height: none; width: min(94vw, 1280px); margin: auto; }
-.lb::backdrop { background: rgba(1,45,25,.92); }
+.lb::backdrop { background: rgba(6,28,66,.92); }
 .lb img { display: block; margin: 0 auto; max-width: 100%; max-height: calc(100dvh - 120px); border-radius: 8px; }
 .lb__bar { display: flex; justify-content: center; gap: 8px; padding-top: 16px; }
 
